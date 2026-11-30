@@ -212,6 +212,36 @@ r = await verComo('prueba', 'entrenamientos');
 x = await fila(PER.prueba);
 ok('Entrenamientos prende administrar y cobrar, y saca el plantel', !r.error && x.administra_entrenamientos && x.cobra_entrenamientos && (await equiposDe(PER.prueba)) === 0, r.error);
 
+// Quien pidió la compra abre el comprobante de su transferencia (0067)
+console.log('\nComprobante para quien pidió la compra');
+const OTRO = { u: '00000000-0000-0000-0000-0000000000b3', p: '20000000-0000-0000-0000-0000000000b3' };
+U.otro = OTRO.u;
+await db.exec(`insert into auth.users (id, email) values ('${OTRO.u}', 'otro@correo.cl');
+  insert into personas (id, club_id, nombre, user_id) values ('${OTRO.p}', '${CLUB}', 'Otro Socio Inventado', '${OTRO.u}');`);
+const compraS = (await como('socio', `select compra_agregar('fondo', 'Arbitraje (prueba)', 40000, $1, 'cot.pdf') as id`, [`${carpetaF}/cot-prueba.pdf`])).rows[0]?.id;
+const rutaS = `${carpetaF}/comprobante-socio.jpg`;
+await db.query(`insert into storage.objects (bucket_id, name) values ('comprobantes', $1)`, [rutaS]);
+r = await como('hacienda', `select compra_revisar($1, 'aprobar')`, [compraS]);
+ok('Hacienda aprueba la compra del socio', !r.error, r.error);
+r = await como('hacienda', `select compra_comprobante($1, $2, 'comprobante.jpg')`, [compraS, rutaS]);
+ok('…y sube el comprobante', !r.error, r.error);
+x = (await como('socio', 'select compras_ver() as c')).rows[0].c;
+const suya = x.items.find((i) => i.id === compraS);
+ok('Quien pidió la compra recibe la ruta de su comprobante', suya?.comprobante_ruta === rutaS && !x.puedo_ver_comprobantes, JSON.stringify(suya));
+r = await como('socio', `select count(*)::int n from storage.objects where bucket_id = 'comprobantes'`);
+ok('…abre solo ese archivo, no los de otras compras', !r.error && r.rows[0].n === 1, JSON.stringify(r));
+r = await como('otro', `select count(*)::int n from storage.objects where bucket_id = 'comprobantes'`);
+ok('Otro socio no abre ningún comprobante', !r.error && r.rows[0].n === 0, JSON.stringify(r));
+r = await anon(`select count(*)::int n from storage.objects where bucket_id = 'comprobantes'`);
+ok('…ni alguien sin cuenta', !!r.error || r.rows[0].n === 0, JSON.stringify(r));
+ok('Hacienda sigue abriendo todos', (await como('hacienda', `select count(*)::int n from storage.objects where bucket_id = 'comprobantes'`)).rows[0].n >= 2);
+await db.query(`update pedido_items set persona_id = $1 where id = $2`, [PER.prueba, compraS]);
+x = (await como('prueba', 'select compras_ver() as c')).rows[0].c;
+ok('Una cuenta de prueba no recibe la ruta ni aunque haya pedido la compra',
+   x.items.filter((i) => i.id === compraS).every((i) => !i.comprobante_ruta), JSON.stringify(x.items.find((i) => i.id === compraS)));
+r = await como('prueba', `select count(*)::int n from storage.objects where bucket_id = 'comprobantes'`);
+ok('…ni abre el archivo', !r.error && r.rows[0].n === 0, JSON.stringify(r));
+
 x = await fila(PER.prueba);
 ok('En ningún momento quedó como administradora', !x.es_admin && (await yo('prueba')).es_admin === false);
 

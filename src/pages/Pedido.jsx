@@ -221,7 +221,8 @@ export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = 
           : <span className="tenue">{item.referencia}</span>)}
         <Adjunto archivo={item.referenciaArchivo} texto="Ver archivo de referencia" />
         {item.comprobante?.privado
-          ? <Comprobante archivo={item.comprobante} puedoVer={puedoVerComprobantes} />
+          // Quien pidió la compra también abre su comprobante (0067).
+          ? <Comprobante archivo={item.comprobante} puedoVer={puedoVerComprobantes || item.esMia} />
           : hacienda
             ? <Adjunto archivo={item.comprobante} texto="Ver comprobante" />
             : item.conComprobante && <span className="tenue">Transferencia con comprobante</span>}

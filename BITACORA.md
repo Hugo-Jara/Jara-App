@@ -4,6 +4,16 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-11-30 · Quien pidió una compra ve su comprobante de transferencia
+
+- Pedido del club: quien pidió una compra no podía abrir el comprobante de la transferencia que Hacienda le hizo; solo veía "Transferencia con comprobante". Ahora ve "Ver comprobante" en Mis solicitudes y lo abre con su cuenta.
+- Migración `0067_comprobante_para_quien_pidio.sql`: nueva `puedo_abrir_comprobante(ruta)` (permiso general de antes, o ser quien pidió esa compra), la regla de Storage "ver comprobantes con permiso" pasa a usarla y `compras_ver` entrega la ruta del comprobante a quien pidió la compra. Solo abre el de su compra, no los de otros. Cuentas de prueba y el link sin cuenta siguen sin abrirlos.
+- App: `Pedido.jsx` deja abrir el comprobante si la compra es tuya.
+
+**Comprobado:** `npm run test:db` (9 pruebas nuevas en `ver_como.mjs`) y `npm run build`. Capturas en iPhone 13 y Pixel 7 emulados (modo demostración).
+
+---
+
 ## 2026-11-25 · B3 — Avisos rápidos y segmentados
 
 - Comunicaciones publica, previsualiza, edita y retira avisos desde Noticias. El historial conserva las publicaciones vigentes, vencidas y retiradas. Se puede extender el vencimiento y volver a notificar de forma opcional.
