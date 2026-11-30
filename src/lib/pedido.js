@@ -173,7 +173,7 @@ function usePedidoReal(token) {
 // Dirección para abrir un comprobante, válida por 10 minutos.
 export async function enlaceComprobante(ruta) {
   const { data, error } = await supabase.storage.from(BUCKET_COMPROBANTES).createSignedUrl(ruta, 600);
-  if (error) throw new Error('No pudimos abrir el comprobante. Entra a la Jara App con una cuenta de tesorería, Hacienda o presidencia.');
+  if (error) throw new Error('No pudimos abrir el comprobante. Entra a la Jara App con la cuenta de quien pidió la compra, o una de tesorería, Hacienda o presidencia.');
   return data.signedUrl;
 }
 
