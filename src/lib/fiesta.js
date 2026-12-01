@@ -5,6 +5,7 @@
 // tarjeta de Inicio y la página). Igual se esconde sola desde HASTA.
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, esDemo, llamar } from './supabase.js';
+import { urlsFirmadas } from './urlsGuardadas.js';
 
 export const MOSTRAR_FIESTA = true;
 // Igual que fiesta_abierta() en la base: fin del domingo 30 de noviembre (Chile).
@@ -18,7 +19,6 @@ const BUCKET = 'fiesta-20';
 export const MAX_BYTES = 50 * 1024 * 1024; // máximo por archivo del plan gratis de Supabase
 const LADO_FOTO = 2048; // la foto grande queda en unos 300-600 KB
 const LADO_MINI = 480;
-const UNA_HORA = 60 * 60;
 
 export const megas = (b) => `${(b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 1 : 0).replace('.', ',')} MB`;
 
@@ -96,13 +96,10 @@ export function revisar(archivos) {
 const DEMO = { archivos: [] };
 
 // --- Galería ------------------------------------------------------------------
-const urls = new Map(); // ruta → { url, vence }
+// Direcciones de una semana guardadas en el teléfono (urlsGuardadas.js).
+const urls = new Map(); // ruta → url
 async function firmar(rutas) {
-  const faltan = [...new Set(rutas.filter(Boolean))].filter((r) => !(urls.get(r)?.vence > Date.now()));
-  for (let i = 0; i < faltan.length; i += 100) {
-    const { data } = await supabase.storage.from(BUCKET).createSignedUrls(faltan.slice(i, i + 100), UNA_HORA);
-    (data ?? []).forEach((d) => { if (d.signedUrl) urls.set(d.path, { url: d.signedUrl, vence: Date.now() + (UNA_HORA - 120) * 1000 }); });
-  }
+  Object.entries(await urlsFirmadas(BUCKET, rutas)).forEach(([r, u]) => urls.set(r, u));
 }
 
 export async function leerFiesta() {
@@ -113,7 +110,7 @@ export async function leerFiesta() {
   const r = await llamar('fiesta_listar');
   // Solo las miniaturas (y las fotos sin miniatura). Lo grande se firma al abrirlo.
   await firmar(r.archivos.map((a) => a.miniatura ?? (a.tipo === 'foto' ? a.ruta : null)));
-  r.archivos.forEach((a) => { a.urlMini = urls.get(a.miniatura ?? (a.tipo === 'foto' ? a.ruta : ''))?.url ?? null; });
+  r.archivos.forEach((a) => { a.urlMini = urls.get(a.miniatura ?? (a.tipo === 'foto' ? a.ruta : '')) ?? null; });
   return r;
 }
 
@@ -121,7 +118,7 @@ export async function leerFiesta() {
 export async function urlGrande(a) {
   if (esDemo) return a.urlGrande;
   await firmar([a.ruta]);
-  return urls.get(a.ruta)?.url ?? null;
+  return urls.get(a.ruta) ?? null;
 }
 
 // Para guardar en el teléfono.

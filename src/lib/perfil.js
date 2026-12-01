@@ -1,5 +1,6 @@
 import { esDemo, llamar, supabase } from './supabase.js';
 import { guardarMiApodo } from './apodos.js';
+import { urlsFirmadas, CACHE_UNA_SEMANA } from './urlsGuardadas.js';
 
 // Perfil del jugador (migración 0028). Las fotos viven en el bucket privado
 // 'fotos-perfil' y se ven con direcciones que duran una hora.
@@ -79,17 +80,14 @@ export async function leerPlanteles() {
 }
 
 // --- Fotos ------------------------------------------------------------------
-const urls = new Map(); // ruta → { url, vence }
-const UNA_HORA = 60 * 60;
+// Las direcciones duran una semana y quedan guardadas en el teléfono
+// (urlsGuardadas.js), para que el navegador no baje la misma foto cada vez.
+const urlsDemo = new Map(); // solo modo demostración
 
 // Direcciones firmadas para varias fotos a la vez. Las que fallan quedan sin foto.
 export async function urlsDeFotos(rutas) {
-  const faltan = [...new Set(rutas.filter(Boolean))].filter((r) => !(urls.get(r)?.vence > Date.now()));
-  if (faltan.length && !esDemo) {
-    const { data } = await supabase.storage.from('fotos-perfil').createSignedUrls(faltan, UNA_HORA);
-    (data ?? []).forEach((d) => { if (d.signedUrl) urls.set(d.path, { url: d.signedUrl, vence: Date.now() + (UNA_HORA - 120) * 1000 }); });
-  }
-  return Object.fromEntries(rutas.filter(Boolean).map((r) => [r, urls.get(r)?.url]));
+  if (esDemo) return Object.fromEntries(rutas.filter(Boolean).map((r) => [r, urlsDemo.get(r)]));
+  return urlsFirmadas('fotos-perfil', rutas);
 }
 
 // Achica la foto a un cuadrado de 600 px en JPEG (unos 60-120 KB). Si viene
@@ -116,11 +114,11 @@ export async function subirMiFoto(personaId, archivo, recorte) {
   const blob = await achicar(archivo, recorte);
   if (esDemo) {
     const url = URL.createObjectURL(blob);
-    DEMO.demo.foto_ruta = url; urls.set(url, { url, vence: Infinity });
+    DEMO.demo.foto_ruta = url; urlsDemo.set(url, url);
     return { ruta: url, url };
   }
   const ruta = `${personaId}/${Date.now().toString(36)}.jpg`;
-  const { error } = await supabase.storage.from('fotos-perfil').upload(ruta, blob, { contentType: 'image/jpeg' });
+  const { error } = await supabase.storage.from('fotos-perfil').upload(ruta, blob, { contentType: 'image/jpeg', cacheControl: CACHE_UNA_SEMANA });
   if (error) throw new Error('No pudimos subir la foto. Revisa tu señal e intenta de nuevo.');
   const antes = await llamar('perfil_foto_guardar', { p_ruta: ruta });
   if (antes) supabase.storage.from('fotos-perfil').remove([antes]).catch(() => {});

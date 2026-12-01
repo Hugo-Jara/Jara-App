@@ -4,6 +4,18 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-01 · Bajar la descarga de Supabase (fotos de perfil, boletín y fiesta)
+
+- Problema: en noviembre el plan gratis de Supabase se pasó de descarga (7,4 de 5 GB). Las fotos de los partidos no influyen (se ven desde el Drive).
+- Nuevo `src/lib/urlsGuardadas.js`: las direcciones firmadas duran una semana y quedan guardadas en el teléfono. Antes duraban una hora y cambiaban en cada visita, así que el navegador volvía a bajar las mismas fotos. Lo usan fotos de perfil (Planteles, buscador, perfil), boletín y galería de la fiesta.
+- Lo que se sube de ahora en adelante (fotos de perfil, páginas y fotos del boletín) le dice al navegador que lo guarde una semana.
+- Boletín: las páginas se publican en JPG (pesan varias veces menos que en PNG; el nombre del archivo sigue en .png para no cambiar rutas). El lector ya no baja todas las fotos de la Lectura móvil al abrir una edición: solo cuando se toca "Lectura móvil".
+- Sin migración.
+
+**Comprobado:** `npm run build`, `npm run test:boletin`, `test:boletin:e2e` y `test:boletin:publicacion:e2e`.
+
+---
+
 ## 2026-11-30 · Quien pidió una compra ve su comprobante de transferencia
 
 - Pedido del club: quien pidió una compra no podía abrir el comprobante de la transferencia que Hacienda le hizo; solo veía "Transferencia con comprobante". Ahora ve "Ver comprobante" en Mis solicitudes y lo abre con su cuenta.

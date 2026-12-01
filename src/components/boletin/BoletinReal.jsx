@@ -23,12 +23,20 @@ function Lector({ id }) {
   useEffect(() => { let vigente = true; (async () => {
     const e = await api.obtenerEdicion(id);
     const urls = await Promise.all(Array.from({ length: e.paginas }, (_, i) => api.urlArchivo(api.paginaRuta(e.carpeta, i + 1))));
-    const contenido = e.contenido_publicado ? await api.contenidoEditable({ contenido: e.contenido_publicado }) : null;
-    if (vigente) { setDatos({ ...e, contenido }); setPaginas(urls); marcarLeida(e.id); }
+    // Las fotos de la Lectura móvil se bajan solo si alguien la abre.
+    if (vigente) { setDatos({ ...e, contenido: null }); setPaginas(urls); marcarLeida(e.id); }
   })().catch(e => { if (vigente) setError(e.message); }); return () => { vigente = false; }; }, [id]);
+  const [cargandoMovil, setCargandoMovil] = useState(false);
+  const alternarMovil = async () => {
+    if (movil || datos.contenido) { setMovil(!movil); return; }
+    setCargandoMovil(true);
+    try { const contenido = await api.contenidoParaLeer(datos.contenido_publicado); setDatos(d => ({ ...d, contenido })); setMovil(true); }
+    catch (e) { setError(e.message); }
+    finally { setCargandoMovil(false); }
+  };
   if (error) return <p role="alert">{error}</p>;
   if (!datos) return <p role="status">Cargando edición…</p>;
-  return <section className="noticias-boletin"><h2>{datos.titulo || `El Jara Informa N°${datos.numero}`}</h2>{datos.contenido && <button className="btn secundario" onClick={() => setMovil(!movil)}>{movil ? 'Vista periódico' : 'Lectura móvil'}</button>}{movil ? <BoletinVista edicion={datos.contenido} soloLectura /> : paginas.length ? <><div className="noticias-herramientas"><button className="btn secundario" disabled={!actual} onClick={() => setActual(actual - 1)}>← Anterior</button><span>Página {actual + 1} de {paginas.length}</span><button className="btn secundario" disabled={actual === paginas.length - 1} onClick={() => setActual(actual + 1)}>Siguiente →</button></div><div className="noticias-visor"><img style={{ width: '100%' }} src={paginas[actual]} alt={`Página ${actual + 1} de la edición ${datos.numero}`} /></div></> : <p>Esta edición todavía no tiene páginas publicadas.</p>}</section>;
+  return <section className="noticias-boletin"><h2>{datos.titulo || `El Jara Informa N°${datos.numero}`}</h2>{datos.contenido_publicado && <button className="btn secundario" disabled={cargandoMovil} onClick={alternarMovil}>{movil ? 'Vista periódico' : cargandoMovil ? 'Cargando…' : 'Lectura móvil'}</button>}{movil && datos.contenido ? <BoletinVista edicion={datos.contenido} soloLectura /> : paginas.length ? <><div className="noticias-herramientas"><button className="btn secundario" disabled={!actual} onClick={() => setActual(actual - 1)}>← Anterior</button><span>Página {actual + 1} de {paginas.length}</span><button className="btn secundario" disabled={actual === paginas.length - 1} onClick={() => setActual(actual + 1)}>Siguiente →</button></div><div className="noticias-visor"><img style={{ width: '100%' }} src={paginas[actual]} alt={`Página ${actual + 1} de la edición ${datos.numero}`} /></div></> : <p>Esta edición todavía no tiene páginas publicadas.</p>}</section>;
 }
 function Historica({ lista, terminar, inicial }) {
   const [e, setE] = useState(() => inicial ? { ...edicionNueva(inicial.numero), id: inicial.id, nombre: inicial.titulo, periodo: inicial.fecha_edicion, resumen: inicial.resumen } : edicionNueva(Math.max(0, ...lista.map(e => e.numero)) + 1)), [archivos, setArchivos] = useState([]), [error, setError] = useState(''), [ocupado, setOcupado] = useState(false), [creada, setCreada] = useState(inicial || null);

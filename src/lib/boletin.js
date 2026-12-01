@@ -1,5 +1,6 @@
 import { llamar, supabase } from './supabase.js';
 import { componerEdicion } from './boletinComposicion.js';
+import { urlFirmada, urlsFirmadas, CACHE_UNA_SEMANA } from './urlsGuardadas.js';
 const fotosSubidas = new Map();
 const bucket = () => supabase.storage.from('boletin');
 const resultado = r => { if (r.error) throw new Error(r.error.message); return r.data; };
@@ -8,7 +9,26 @@ export const catalogo = () => llamar('boletin_catalogo');
 export const ultimaEdicion = () => llamar('boletin_ultima');
 export const obtenerEdicion = id => llamar('boletin_edicion', { p_id: id });
 export const retirarEdicion = id => llamar('boletin_retirar', { p_id: id });
-export async function urlArchivo(ruta) { return resultado(await bucket().createSignedUrl(ruta, 3600)).signedUrl; }
+// Dirección que dura una semana y queda guardada: el navegador no vuelve a bajar la misma página.
+export async function urlArchivo(ruta) {
+  const url = await urlFirmada('boletin', ruta);
+  if (!url) throw new Error('No pudimos abrir la página del boletín.');
+  return url;
+}
+// Para leer en el celular (Lectura móvil): las fotos se piden por dirección
+// guardada, así el navegador reutiliza lo que ya bajó.
+export async function contenidoParaLeer(contenido) {
+  const e = structuredClone(contenido);
+  const fotos = e.bloques.flatMap(b => b.notas.flatMap(n => n.fotos)).filter(f => f.ruta);
+  const urls = await urlsFirmadas('boletin', fotos.map(f => f.ruta));
+  await Promise.all(fotos.map(async f => {
+    const url = urls[f.ruta];
+    if (!url) return;
+    const blob = await (await fetch(url)).blob();
+    f.src = await new Promise((resolve, reject) => { const lector = new FileReader(); lector.onload = () => resolve(lector.result); lector.onerror = () => reject(new Error('No pudimos leer la fotografía.')); lector.readAsDataURL(blob); });
+  }));
+  return e;
+}
 export async function contenidoEditable(ficha) {
   const e = structuredClone(ficha.contenido);
   for (const b of e.bloques) for (const n of b.notas) for (const f of n.fotos) {
@@ -37,7 +57,7 @@ export async function guardarEdicion(edicion) {
       const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .9));
       if (!blob || blob.size > 10485760) throw new Error('Reduce la fotografía: el máximo para guardar es 10 MB.');
       f.ruta = `${e.id}/fotos/${crypto.randomUUID()}.jpg`;
-      resultado(await bucket().upload(f.ruta, blob, { contentType: 'image/jpeg' }));
+      resultado(await bucket().upload(f.ruta, blob, { contentType: 'image/jpeg', cacheControl: CACHE_UNA_SEMANA }));
       fotosSubidas.set(`${e.id}/${f.id}/${f.src}`, f.ruta);
     }
     delete f.src;
@@ -62,12 +82,27 @@ export async function eliminarEdicion(e, numero) {
   await borrarCarpeta(e.id);
   await llamar('boletin_eliminar', { p_id: e.id, p_numero_confirmado: e.numero });
 }
-export async function publicarPaginas(ficha, blobs) {
-  if (!blobs.length || blobs.length > 40) throw new Error('La edición debe tener entre 1 y 40 páginas.');
+// Las páginas se guardan en JPG: pesan varias veces menos que en PNG y se ven
+// igual en el celular. Si el JPG saliera más pesado, queda la original.
+// (El nombre del archivo sigue terminando en .png para no cambiar las rutas.)
+async function aliviar(blob) {
+  if (!blob || blob.type === 'image/jpeg' || typeof createImageBitmap !== 'function') return blob;
+  try {
+    const bmp = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas'); canvas.width = bmp.width; canvas.height = bmp.height;
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(bmp, 0, 0); bmp.close?.();
+    const jpg = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.9));
+    return jpg && jpg.size < blob.size ? jpg : blob;
+  } catch { return blob; }
+}
+export async function publicarPaginas(ficha, originales) {
+  if (!originales.length || originales.length > 40) throw new Error('La edición debe tener entre 1 y 40 páginas.');
+  const blobs = [];
+  for (const b of originales) blobs.push(await aliviar(b)); // de a una, para no llenar la memoria del teléfono
   const version = ficha.version + 1;
   for (let i = 0; i < blobs.length; i++) {
     if (!blobs[i] || blobs[i].size > 10485760) throw new Error(`La página ${i + 1} supera 10 MB o no se pudo generar.`);
-    resultado(await bucket().upload(paginaRuta(`${ficha.id}/v${version}`, i + 1), blobs[i], { contentType: 'image/png', upsert: true }));
+    resultado(await bucket().upload(paginaRuta(`${ficha.id}/v${version}`, i + 1), blobs[i], { contentType: blobs[i].type === 'image/jpeg' ? 'image/jpeg' : 'image/png', upsert: true, cacheControl: CACHE_UNA_SEMANA }));
   }
   const publicada = await llamar('boletin_publicar', { p_id: ficha.id, p_version: version, p_paginas: blobs.length });
   // La publicación ya está confirmada: una limpieza fallida no debe indicar que falló.
