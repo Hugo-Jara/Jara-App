@@ -13,6 +13,9 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 - Sin migración.
 
 **Comprobado:** `npm run build`, `npm run test:boletin`, `test:boletin:e2e` y `test:boletin:publicacion:e2e`.
+
+---
+
 ## 2026-12-01 · Refuerzos en un partido
 
 - Pedido del club: cuando a un plantel le falta gente juega con refuerzos (un jugador de otro plantel, por ejemplo del Junior, o una "galleta" que no está en la app). Antes había que meterlos al plantel, lo que ensuciaba la nómina y la planilla de Tesorería, y la importación los volvía a meter o sacar.
