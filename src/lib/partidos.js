@@ -11,6 +11,10 @@ const filaEstadistica = (g) => ({
   amarillas: g.amarillas ?? 0, rojas: g.rojas ?? 0,
 });
 
+const filaRefuerzo = (r) => ({
+  personaId: r.persona_id, nombre: r.nombre, galleta: !!r.galleta, arquero: !!r.arquero, de: r.de ?? '',
+});
+
 const desdeFila = (f) => ({
   id: f.id, equipoId: f.equipo_id, equipo: f.equipo, rival: f.rival, torneo: f.torneo,
   fecha: f.fecha, citacion: f.citacion, horaInicio: f.hora_inicio, cancha: f.cancha, tercerTiempo: f.tercer_tiempo,
@@ -19,6 +23,9 @@ const desdeFila = (f) => ({
   // Quiénes jugaron (0025). Si la base todavía no lo trae, queda nulo.
   jugaron: f.jugaron ?? null,
   puedoAnotar: !!f.puedo_anotar,
+  // Refuerzos (0068): de otro plantel o galletas, solo para este partido.
+  refuerzos: (f.refuerzos ?? []).map(filaRefuerzo),
+  puedoRefuerzos: !!f.puedo_refuerzos,
   esMio: f.es_mio, puedoEditar: f.puedo_editar, plantel: f.plantel,
   respuestas: f.respuestas.map((r) => ({
     personaId: r.persona_id, nombre: r.nombre, estado: r.estado, nota: r.nota, asado: r.tercer_tiempo,
@@ -70,6 +77,14 @@ const base = {
   dt: (personaId, anio) => llamar('dt_cifras', { p_persona: personaId, p_anio: anio ?? null }),
   banca: (partidoId) => llamar('partido_banca', { p_partido: partidoId }),
   bancaGuardar: (partidoId, tecnicos) => llamar('partido_banca_guardar', { p_partido: partidoId, p_tecnicos: tecnicos }),
+  // Refuerzos (0068).
+  refuerzosCandidatos: async (partidoId) => (await llamar('refuerzos_candidatos', { p_partido: partidoId })).map((c) => ({
+    id: c.id, nombre: c.nombre, apodo: c.apodo ?? '', galleta: !!c.galleta, planteles: c.planteles ?? [],
+  })),
+  refuerzoAgregar: (partidoId, personaId, nombre) => llamar('refuerzo_agregar', {
+    p_partido: partidoId, p_persona: personaId ?? null, p_nombre: nombre ?? null,
+  }),
+  refuerzoQuitar: (partidoId, personaId) => llamar('refuerzo_quitar', { p_partido: partidoId, p_persona: personaId }),
 };
 
 // --- Modo demostración: lo mismo, en memoria ------------------------------
@@ -84,7 +99,8 @@ const va = (nombre, estado, asado, nota) => ({
 let demo = [{
   id: 'p1', equipoId: 'e-sabado', equipo: 'Senior Sábado', torneo: 'Liga de ejemplo · 2ª fecha Clausura',
   rival: 'Rival de ejemplo', fecha: proximoDia(6), citacion: '08:15', horaInicio: '09:00', cancha: 'Cancha 1',
-  tercerTiempo: 'Asado después del partido', esMio: true, puedoEditar: true, puedoAnotar: true,
+  tercerTiempo: 'Asado después del partido', esMio: true, puedoEditar: true, puedoAnotar: true, puedoRefuerzos: true,
+  refuerzos: [{ personaId: 'd-Tomi', nombre: 'Tomi', galleta: false, arquero: false, de: 'Junior Sábado' }],
   plantel: gente('Pancho', 'Lalo', 'Tito', 'Nico', 'Rorro', 'Chino', 'Beto', 'Mauro', 'Javi', 'Leo', 'Fede', 'Koke', 'Dani', 'Rafa', 'Seba', 'Profe', 'Ayudante'),
   respuestas: [
     va('Profe', 'voy', true), va('Ayudante', 'voy', false),
@@ -159,8 +175,48 @@ const TECNICOS_DEMO = {
 };
 const bancaDemo = {};
 const EQUIPOS_DEMO = [{ id: 'e-jueves', nombre: 'Senior Jueves' }, { id: 'e-sabado', nombre: 'Senior Sábado' }, { id: 'e-junior', nombre: 'Junior Sábado' }];
+// En demostración, galletas que ya jugaron alguna vez.
+let galletasDemo = [{ id: 'd-galleta-1', nombre: 'Galleta Inventada', apodo: '', galleta: true, planteles: [] }];
 const enDemo = {
-  cargar: async () => demo,
+  cargar: async () => demo.map((p) => ({ refuerzos: [], puedoRefuerzos: true, ...p })),
+  refuerzosCandidatos: async (partidoId) => {
+    const p = demo.find((x) => x.id === partidoId);
+    const ya = new Set([...p.plantel.map((j) => j.id), ...(p.refuerzos ?? []).map((r) => r.personaId)]);
+    const porId = new Map();
+    demo.filter((x) => x.equipoId !== p.equipoId).forEach((x) => x.plantel.forEach((j) => {
+      if (ya.has(j.id) || p.plantel.some((k) => k.id === j.id)) return;
+      const c = porId.get(j.id) ?? { id: j.id, nombre: j.nombre, apodo: '', galleta: false, planteles: [] };
+      if (!c.planteles.includes(x.equipo)) c.planteles.push(x.equipo);
+      porId.set(j.id, c);
+    }));
+    galletasDemo.filter((g) => !ya.has(g.id)).forEach((g) => porId.set(g.id, g));
+    return [...porId.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  },
+  refuerzoAgregar: async (partidoId, personaId, nombre) => {
+    let c;
+    if (personaId) c = (await enDemo.refuerzosCandidatos(partidoId)).find((x) => x.id === personaId);
+    else {
+      const limpio = String(nombre ?? '').trim().replace(/\s+/g, ' ');
+      if (!/\S+\s+\S+/.test(limpio)) throw new Error('Escribe nombre y apellido de la galleta');
+      c = galletasDemo.find((g) => g.nombre.toLowerCase() === limpio.toLowerCase());
+      if (!c) { c = { id: `d-galleta-${Date.now()}`, nombre: limpio, apodo: '', galleta: true, planteles: [] }; galletasDemo = [...galletasDemo, c]; }
+    }
+    if (!c) throw new Error('Esa persona no está en la nómina del club');
+    demo = demo.map((p) => (p.id !== partidoId ? p : {
+      ...p, refuerzos: [...(p.refuerzos ?? []), { personaId: c.id, nombre: c.nombre, galleta: c.galleta, arquero: false, de: c.planteles.join(' · ') }],
+      // Con resultado, queda como que jugó (igual que en la base).
+      jugaron: tieneResultado(p) ? [...new Set([...(p.jugaron ?? []), c.id])] : p.jugaron,
+    }));
+    return c.id;
+  },
+  refuerzoQuitar: async (partidoId, personaId) => {
+    demo = demo.map((p) => (p.id !== partidoId ? p : {
+      ...p,
+      refuerzos: (p.refuerzos ?? []).filter((r) => r.personaId !== personaId),
+      jugaron: p.jugaron ? p.jugaron.filter((id) => id !== personaId) : p.jugaron,
+      estadisticas: (p.estadisticas ?? []).filter((g) => g.personaId !== personaId),
+    }));
+  },
   programables: async () => ({ equipos: EQUIPOS_DEMO, partidos: [] }),
   responder: async (id, yo, r) => {
     demo = demo.map((p) => (p.id !== id ? p : {
@@ -185,17 +241,20 @@ const enDemo = {
       ])],
       estadisticas: favor == null ? [] : jugadores
         .filter((g) => g.goles + g.asistencias + g.amarillas + g.rojas > 0)
-        .map((g) => ({ ...g, nombre: p.plantel.find((j) => j.id === g.personaId)?.nombre ?? g.nombre ?? '' })),
+        .map((g) => ({ ...g, nombre: [...p.plantel, ...(p.refuerzos ?? []).map((r) => ({ id: r.personaId, nombre: r.nombre }))].find((j) => j.id === g.personaId)?.nombre ?? g.nombre ?? '' })),
     } : p));
   },
   estadisticas: async (equipoIds) => {
     const suma = new Map();
     const fila = (id, nombre) => suma.get(id) ?? { personaId: id, nombre, pj: 0, goles: 0, asistencias: 0, amarillas: 0, rojas: 0 };
     demo.filter((p) => tieneResultado(p) && (!equipoIds?.length || equipoIds.includes(p.equipoId))).forEach((p) => {
-      const nombreDe = (id) => [...p.plantel, ...p.respuestas.map((r) => ({ id: r.personaId, nombre: r.nombre }))].find((j) => j.id === id)?.nombre ?? '';
-      const ids = new Set([...(p.jugaron ?? []), ...(p.estadisticas ?? []).map((g) => g.personaId)]);
+      const nombreDe = (id) => [...p.plantel, ...p.respuestas.map((r) => ({ id: r.personaId, nombre: r.nombre })),
+        ...(p.refuerzos ?? []).map((r) => ({ id: r.personaId, nombre: r.nombre }))].find((j) => j.id === id)?.nombre ?? '';
+      // En la tabla de un plantel no cuentan los refuerzos (0068).
+      const cuenta = (id) => !equipoIds?.length || !(p.refuerzos ?? []).some((r) => r.personaId === id);
+      const ids = new Set([...(p.jugaron ?? []), ...(p.estadisticas ?? []).map((g) => g.personaId)].filter(cuenta));
       ids.forEach((id) => { const x = fila(id, nombreDe(id)); suma.set(id, { ...x, pj: x.pj + 1 }); });
-      (p.estadisticas ?? []).forEach((g) => {
+      (p.estadisticas ?? []).filter((g) => cuenta(g.personaId)).forEach((g) => {
         const x = fila(g.personaId, g.nombre);
         suma.set(g.personaId, { ...x, goles: x.goles + g.goles, asistencias: x.asistencias + g.asistencias, amarillas: x.amarillas + g.amarillas, rojas: x.rojas + g.rojas });
       });
@@ -290,6 +349,8 @@ export function usePartidos(yo) {
     mios: proximos.filter((p) => p.esMio),
     anotarResultado: y(origen.resultado),
     responder: y((id, respuesta) => origen.responder(id, yo, respuesta)),
+    sumarRefuerzo: y(origen.refuerzoAgregar),
+    quitarRefuerzo: y(origen.refuerzoQuitar),
     guardar: yProgramar(origen.guardar),
     eliminar: yProgramar(origen.eliminar),
   };
@@ -312,6 +373,9 @@ export const cifrasDT = (personaId, anio) => origen.dt(personaId, anio);
 export const leerBanca = (partidoId) => origen.banca(partidoId);
 export const guardarBanca = (partidoId, tecnicos) => origen.bancaGuardar(partidoId, tecnicos);
 
+// A quién se puede sumar como refuerzo: [{ id, nombre, apodo, galleta, planteles }].
+export const candidatosRefuerzo = (partidoId) => origen.refuerzosCandidatos(partidoId);
+
 export const tieneResultado = (p) => p.golesFavor != null && p.golesContra != null;
 
 // 'G' ganado, 'E' empatado, 'P' perdido.
@@ -327,13 +391,18 @@ export const porEstado = (partido, e) => partido.respuestas.filter((r) => r.esta
 
 // Los que van, como los cuenta el club: sin el cuerpo técnico (DT, ayudante y
 // quien está en el plantel sin jugar), y los arqueros cuentan como uno aunque
-// vayan dos. Todos siguen en la lista; esto es solo el número.
+// vayan dos. Todos siguen en la lista; esto es solo el número. Los refuerzos
+// (0068) van y cuentan como uno más cada uno.
 export function convocados(partido) {
   const voy = porEstado(partido, 'voy');
+  const refuerzos = partido.refuerzos ?? [];
   const tecnicos = voy.filter((r) => r.tecnico);
   const arqueros = voy.filter((r) => !r.tecnico && r.arquero);
   const campo = voy.filter((r) => !r.tecnico && !r.arquero);
-  return { total: campo.length + (arqueros.length ? 1 : 0), jugadores: voy.filter((r) => !r.tecnico), arqueros, tecnicos };
+  return {
+    total: campo.length + (arqueros.length ? 1 : 0) + refuerzos.length,
+    jugadores: voy.filter((r) => !r.tecnico), arqueros, tecnicos, refuerzos,
+  };
 }
 export const cuantosVan = (partido) => convocados(partido).total;
 

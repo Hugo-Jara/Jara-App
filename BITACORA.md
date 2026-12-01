@@ -4,6 +4,20 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-01 · Refuerzos en un partido
+
+- Pedido del club: cuando a un plantel le falta gente juega con refuerzos (un jugador de otro plantel, por ejemplo del Junior, o una "galleta" que no está en la app). Antes había que meterlos al plantel, lo que ensuciaba la nómina y la planilla de Tesorería, y la importación los volvía a meter o sacar.
+- Ahora el refuerzo se suma **solo a ese partido**: tarjeta "Refuerzos" en el partido, con "+ Agregar refuerzo" (buscar a alguien de otro plantel o una galleta de antes, o escribir el nombre de una galleta nueva) y "Quitar". Cuentan entre los que van, salen en "¿Quiénes jugaron?" (siempre marcados) y se les anotan goles, asistencias y tarjetas.
+- Sus números van a su perfil y a la tabla de todo el club, pero no a la tabla del plantel que reforzaron.
+- Suman y quitan refuerzos: el capitán en su plantel, el cuerpo técnico en los suyos y quien tiene `anota_partidos` en todos (el permiso del encargado de Estadísticas). Las cuentas de prueba no.
+- Migración `0068_refuerzos.sql`: tabla `partido_refuerzos`, `personas.galleta`, `puedo_sumar_refuerzos`, `refuerzos_candidatos`, `refuerzo_agregar` (crea la galleta o reutiliza la que tenga el mismo nombre; si el partido ya tiene resultado, queda como que jugó), `refuerzo_quitar` (borra también lo anotado en ese partido), `partido_json` con `refuerzos` y `puedo_refuerzos`, y `estadisticas` sin refuerzos cuando se filtra por plantel. Pruebas en `supabase/tests/refuerzos.mjs` (30).
+
+- `supabase/tests/fiesta.mjs` dejaba de pasar desde el 1 de diciembre (la subida de la fiesta cerró de verdad y la prueba miraba la hora real), lo que cortaba la publicación en Cloudflare. Ahora la prueba fija la subida abierta y después la cierra, sin depender de la fecha.
+
+**Comprobado:** `npm run build`, `npm run test:buscar`, `npm run test:db` completo, `npm run test:pedidos` y `npm run test:fotos-drive`. En iPhone 13 y Pixel 7 emulados (modo demostración): agregar uno de otro plantel, una galleta, quitar y "¿Quiénes jugaron?", sin desborde horizontal ni errores en consola.
+
+---
+
 ## 2026-11-30 · Quien pidió una compra ve su comprobante de transferencia
 
 - Pedido del club: quien pidió una compra no podía abrir el comprobante de la transferencia que Hacienda le hizo; solo veía "Transferencia con comprobante". Ahora ve "Ver comprobante" en Mis solicitudes y lo abre con su cuenta.
