@@ -12,6 +12,7 @@ import EsquemaCanchas from '../components/EsquemaCanchas.jsx';
 import { JugadorDelPartido, Reacciones, Comentarios } from '../components/DespuesDelPartido.jsx';
 import { useCharla } from '../lib/charla.js';
 import FotosDelPartido from '../components/FotosDelPartido.jsx';
+import Refuerzos from '../components/Refuerzos.jsx';
 
 const OPCIONES = [['voy', 'Voy'], ['duda', 'Duda'], ['baja', 'No voy']];
 const TEXTO = { voy: 'Confirmaste que vas.', duda: 'Quedaste en duda.', baja: 'Avisaste que no vas.' };
@@ -171,8 +172,10 @@ function Resultado({ partido, anotar }) {
   const [contra, setContra] = useState(partido.golesContra ?? '');
   const [filas, setFilas] = useState((partido.estadisticas ?? []).map((g) => ({ ...g })));
   // Quiénes jugaron (para PJ): lo ya anotado o, la primera vez, los que dijeron "voy".
-  const [jugaron, setJugaron] = useState(() => new Set(
-    hay && partido.jugaron?.length ? partido.jugaron : convocados(partido).jugadores.map((r) => r.personaId)));
+  // Los refuerzos vienen siempre marcados: se suman para jugar (si no jugó, se quita de Refuerzos).
+  const [jugaron, setJugaron] = useState(() => new Set([
+    ...(hay && partido.jugaron?.length ? partido.jugaron : convocados(partido).jugadores.map((r) => r.personaId)),
+    ...(partido.refuerzos ?? []).map((r) => r.personaId)]));
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const puede = partido.puedoAnotar && partido.fecha <= hoyIso();
@@ -206,12 +209,16 @@ function Resultado({ partido, anotar }) {
     } else if (arco) setArqueros(arco.arqueros);
     setEditando(true);
   };
-  // Quienes pueden aparecer: el plantel, más quien ya estaba anotado.
-  const opciones = [...partido.plantel, ...(partido.estadisticas ?? []).filter((g) => !partido.plantel.some((j) => j.id === g.personaId)).map((g) => ({ id: g.personaId, nombre: g.nombre }))];
+  // Los refuerzos del partido (0068), con su marca.
+  const refuerzos = (partido.refuerzos ?? []).map((r) => ({ id: r.personaId, nombre: r.nombre, refuerzo: true }));
+  const sumarSinRepetir = (lista, mas) => [...lista, ...mas.filter((m) => !lista.some((j) => j.id === m.id))];
+  // Quienes pueden aparecer: el plantel y los refuerzos, más quien ya estaba anotado.
+  const opciones = sumarSinRepetir(sumarSinRepetir(partido.plantel, refuerzos),
+    (partido.estadisticas ?? []).map((g) => ({ id: g.personaId, nombre: g.nombre })));
 
-  // Para marcar quién jugó: el plantel y quien dijo "voy" sin ser del plantel.
-  const convocables = [...partido.plantel, ...partido.respuestas.filter((r) => !partido.plantel.some((j) => j.id === r.personaId))
-    .map((r) => ({ id: r.personaId, nombre: r.nombre }))];
+  // Para marcar quién jugó: el plantel, los refuerzos y quien dijo "voy" sin ser del plantel.
+  const convocables = sumarSinRepetir(sumarSinRepetir(partido.plantel, refuerzos),
+    partido.respuestas.map((r) => ({ id: r.personaId, nombre: r.nombre })));
   const marcar = (id) => { const n = new Set(jugaron); if (n.has(id)) n.delete(id); else n.add(id); setJugaron(n); };
   const cambiarFila = (i, campo, valor) => setFilas(filas.map((f, k) => (k === i ? { ...f, [campo]: valor } : f)));
   const num = (v) => Number(v || 0);
@@ -312,6 +319,7 @@ function Resultado({ partido, anotar }) {
               <label key={j.id} className={`jugaron-item ${jugaron.has(j.id) ? 'si' : ''}`}>
                 <input type="checkbox" checked={jugaron.has(j.id)} onChange={() => marcar(j.id)} />
                 <NombreConApodo id={j.id} nombre={j.nombre} />
+                {j.refuerzo && <span className="marca">refuerzo</span>}
               </label>
             ))}
           </div>
@@ -329,7 +337,7 @@ function Resultado({ partido, anotar }) {
           <div className="fila-jugador-cabeza">
             <select aria-label="Jugador" value={f.personaId} onChange={(e) => cambiarFila(i, 'personaId', e.target.value)}>
               <option value="">Elige…</option>
-              {opciones.map((j) => <option key={j.id} value={j.id}>{j.nombre}</option>)}
+              {opciones.map((j) => <option key={j.id} value={j.id}>{j.nombre}{j.refuerzo ? ' (refuerzo)' : ''}</option>)}
             </select>
             <button type="button" className="enlace" aria-label="Quitar jugador" onClick={() => setFilas(filas.filter((_, k) => k !== i))}>Quitar</button>
           </div>
@@ -412,7 +420,7 @@ function Grupo({ titulo, clase, lista, arqueros = [], nota }) {
 export default function Partido() {
   const { id } = useParams();
   const { persona } = useSesion();
-  const { cargando, error, recargar, todos, responder, anotarResultado } = usePartidos(persona);
+  const { cargando, error, recargar, todos, responder, anotarResultado, sumarRefuerzo, quitarRefuerzo } = usePartidos(persona);
   const programar = useProgramar(persona);
   const partido = todos.find((p) => p.id === id);
   const jugado = partido ? partido.fecha < hoyIso() : false;
@@ -467,7 +475,7 @@ export default function Partido() {
         )}
       </dl>
 
-      <Resultado key={`${partido.golesFavor}-${partido.golesContra}-${(partido.jugaron ?? []).join()}-${(partido.estadisticas ?? []).map((g) => `${g.personaId}.${g.goles}.${g.asistencias}.${g.amarillas}.${g.rojas}`).join()}`} partido={partido} anotar={anotarResultado} />
+      <Resultado key={`${partido.golesFavor}-${partido.golesContra}-${(partido.jugaron ?? []).join()}-${(partido.refuerzos ?? []).map((r) => r.personaId).join()}-${(partido.estadisticas ?? []).map((g) => `${g.personaId}.${g.goles}.${g.asistencias}.${g.amarillas}.${g.rojas}`).join()}`} partido={partido} anotar={anotarResultado} />
 
       {(jugado || tieneResultado(partido)) && <DespuesDelPartido partido={partido} yo={persona} />}
 
@@ -497,6 +505,8 @@ export default function Partido() {
         )}
       </div>
       )}
+      <Refuerzos partido={partido} sumar={sumarRefuerzo} quitar={quitarRefuerzo} />
+
       {programar.puedoCambiar(partido) && (
         <>
           {!jugado && <RecordarPorWhatsApp mensaje={(url) => recordatorioPartido(partido, url)} />}

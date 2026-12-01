@@ -9,11 +9,15 @@ import FotoJugador from './FotoJugador.jsx';
 // escribe sugiere personas (sin importar tildes ni mayúsculas) y al tocar una
 // se abre su perfil. `personas`: [{ id, nombre, apodo?, foto_ruta?, planteles? }].
 // `detalle(persona)` agrega texto bajo el nombre (si no, sus planteles).
-export default function BuscarJugador({ personas, detalle }) {
+// `alElegir(persona)`: en vez de abrir el perfil, hace eso (y limpia la caja).
+// `texto`/`setTexto` (opcionales): para leer lo escrito desde afuera.
+export default function BuscarJugador({ personas, detalle, alElegir, placeholder, texto: textoFuera, setTexto: setTextoFuera }) {
   const navegar = useNavigate();
   const apodos = useApodos();
   const id = useId();
-  const [texto, setTexto] = useState('');
+  const [textoPropio, setTextoPropio] = useState('');
+  const texto = textoFuera ?? textoPropio;
+  const setTexto = setTextoFuera ?? setTextoPropio;
   const [abierto, setAbierto] = useState(false);
   const [marcada, setMarcada] = useState(0);
   const [fotos, setFotos] = useState({});
@@ -31,7 +35,10 @@ export default function BuscarJugador({ personas, detalle }) {
     return () => { vigente = false; };
   }, [claveFotos]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const elegir = (p) => { setAbierto(false); navegar(`/perfil/${p.id}`); };
+  const elegir = (p) => {
+    setAbierto(false);
+    if (alElegir) { setTexto(''); alElegir(p); } else navegar(`/perfil/${p.id}`);
+  };
   const teclas = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setAbierto(true); setMarcada((m) => Math.min(m + 1, sugeridas.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setMarcada((m) => Math.max(m - 1, 0)); }
@@ -48,7 +55,7 @@ export default function BuscarJugador({ personas, detalle }) {
           <path d="M16.5 16.5 21 21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
         <input id={`${id}-caja`} type="search" value={texto} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
-               enterKeyHint="search" placeholder="Busca por nombre, apellido o apodo"
+               enterKeyHint="search" placeholder={placeholder ?? 'Busca por nombre, apellido o apodo'}
                role="combobox" aria-autocomplete="list" aria-expanded={mostrar && sugeridas.length > 0} aria-controls={`${id}-lista`}
                aria-activedescendant={mostrar && sugeridas[marcada] ? `${id}-op-${marcada}` : undefined}
                onChange={(e) => { setTexto(e.target.value); setAbierto(true); setMarcada(0); }}

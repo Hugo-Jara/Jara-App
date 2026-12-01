@@ -1027,3 +1027,11 @@ label.tes-imp-check { display: flex; align-items: center; gap: 10px; margin: 0; 
 .aviso-estado { flex: none; font-size: 12px; font-weight: 700; color: var(--text-dim); }
 .aviso-estado-vigente { color: #78a689; }
 .aviso-estado-retirado { color: var(--rose); }
+
+/* Refuerzos de un partido (0068) */
+.refuerzo-agregar { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.refuerzo-agregar .buscador { margin-top: 8px; }
+.nombres li .refuerzo-quitar { margin-left: auto; font-size: 13px; color: var(--text-dim); }
+.refuerzo-seguro { flex-basis: 100%; font-size: 13px; color: var(--text-dim); }
+.refuerzo-seguro .enlace { font-size: 13px; }
+.jugaron-item .marca { margin-left: auto; }
