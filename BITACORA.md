@@ -12,7 +12,9 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 - Suman y quitan refuerzos: el capitán en su plantel, el cuerpo técnico en los suyos y quien tiene `anota_partidos` en todos (el permiso del encargado de Estadísticas). Las cuentas de prueba no.
 - Migración `0068_refuerzos.sql`: tabla `partido_refuerzos`, `personas.galleta`, `puedo_sumar_refuerzos`, `refuerzos_candidatos`, `refuerzo_agregar` (crea la galleta o reutiliza la que tenga el mismo nombre; si el partido ya tiene resultado, queda como que jugó), `refuerzo_quitar` (borra también lo anotado en ese partido), `partido_json` con `refuerzos` y `puedo_refuerzos`, y `estadisticas` sin refuerzos cuando se filtra por plantel. Pruebas en `supabase/tests/refuerzos.mjs` (30).
 
-**Comprobado:** `npm run build`, `npm run test:buscar` y `npm run test:db` salvo `fiesta.mjs`, que ya fallaba en main porque la subida de la fiesta cerró el 1 de diciembre. En iPhone 13 y Pixel 7 emulados (modo demostración): agregar uno de otro plantel, una galleta, quitar y "¿Quiénes jugaron?", sin desborde horizontal ni errores en consola.
+- `supabase/tests/fiesta.mjs` dejaba de pasar desde el 1 de diciembre (la subida de la fiesta cerró de verdad y la prueba miraba la hora real), lo que cortaba la publicación en Cloudflare. Ahora la prueba fija la subida abierta y después la cierra, sin depender de la fecha.
+
+**Comprobado:** `npm run build`, `npm run test:buscar`, `npm run test:db` completo, `npm run test:pedidos` y `npm run test:fotos-drive`. En iPhone 13 y Pixel 7 emulados (modo demostración): agregar uno de otro plantel, una galleta, quitar y "¿Quiénes jugaron?", sin desborde horizontal ni errores en consola.
 
 ---
 

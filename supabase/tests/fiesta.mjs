@@ -58,6 +58,9 @@ for (const f of migs) {
   if (f.startsWith('0001_')) await db.exec(`insert into clubes (id, nombre, slug) values ('${CLUB}', 'Hugo Jara', 'hugo-jara')`);
 }
 console.log(`Migraciones 0001 a ${migs.at(-1).slice(0, 4)}, aplicadas en orden`);
+// La subida real cerró el 1/12/2026 (fiesta_abierta mira la hora de verdad).
+// Para probar la subida abierta se fija abierta; más abajo se prueba cerrada.
+await db.exec(`create or replace function public.fiesta_abierta() returns boolean language sql stable set search_path = public as $$ select true $$`);
 await db.exec(`grant delete on storage.objects to authenticated`);
 
 const U = { jugador: '00000000-0000-0000-0000-0000000000f1', otro: '00000000-0000-0000-0000-0000000000f2',
