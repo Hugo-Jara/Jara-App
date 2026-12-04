@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { cambioDePantalla } from './lib/actualizar.js';
 import { useSesion } from './lib/sesion.jsx';
 import Marco from './components/Marco.jsx';
 import Ingreso from './pages/Ingreso.jsx';
@@ -41,6 +43,8 @@ import CopaOrganizar from './pages/CopaOrganizar.jsx';
 export default function App() {
   const { cargando, sesion, persona, sinConexion, esDemo, ofrecerClave } = useSesion();
   const { pathname } = useLocation();
+  // Si hay versión nueva esperando, se aplica al cambiar de pantalla.
+  useEffect(() => { cambioDePantalla(); }, [pathname]);
 
   // El pedido de compras es una página suelta: se entra con un link, sin cuenta
   // y sin el resto de la app alrededor.

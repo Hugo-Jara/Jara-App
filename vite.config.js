@@ -13,9 +13,13 @@ export default defineConfig({
     privacidadPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
+      // El registro lo hace src/lib/actualizar.js: revisa versión nueva al volver
+      // a la app y cada hora, y recarga en un momento seguro.
+      injectRegister: false,
       // La política de privacidad es una página aparte: el service worker no la
       // reemplaza por la app.
-      workbox: { navigateFallbackDenylist: [/\/privacidad(\.html)?$/] },
+      // skipWaiting y clientsClaim: la versión nueva toma el control al tiro.
+      workbox: { navigateFallbackDenylist: [/\/privacidad(\.html)?$/], skipWaiting: true, clientsClaim: true },
       includeAssets: ['escudo.jpg', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Jara App · Club Deportivo Hugo Jara',
