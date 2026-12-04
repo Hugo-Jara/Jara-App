@@ -4,6 +4,16 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-04 · La app se actualiza sola
+
+- Pedido del club: al publicar algo nuevo, quien tenía la app abierta en segundo plano no lo veía hasta cerrarla y abrirla de nuevo. El teléfono solo revisaba si había versión nueva al arrancar la app desde cero.
+- Ahora `src/lib/actualizar.js` registra el service worker (en vez del `registerSW.js` del plugin, `injectRegister: false`) y revisa si hay versión nueva cada vez que la app vuelve a primer plano y cada una hora. La versión nueva toma el control al tiro (`skipWaiting` y `clientsClaim`, ya puestos explícitos en `vite.config.js`).
+- La app se recarga sola en un momento seguro: de inmediato si no hay nada escrito en la pantalla, o al cambiar de pantalla si la persona estaba llenando un formulario (así no se le borra lo escrito).
+
+**Comprobado:** `npm run build`. Con `vite preview` y Chromium: con la app abierta se publicaron dos versiones nuevas; sin nada escrito, al volver a la app se recargó sola a la nueva; con un formulario a medias no se recargó, y al cambiar de pantalla sí.
+
+---
+
 ## 2026-12-04 · Inscripción de equipos a la Copa Jarita
 
 - Pedido del club: el Ministerio de Deportes organiza la Copa Jarita 2026 (3ª edición), donde juegan socios y gente de fuera del Jara, y quería las inscripciones por la app. Se inscribe el **equipo**, no la persona.

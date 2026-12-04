@@ -9,6 +9,7 @@ import './styles.css';
 import { aplicarAjustes, seguirAlSistema } from './lib/ajustes.js';
 import { leerTraspaso } from './lib/traspaso.js';
 import { sinBotonNetlify } from './lib/sinBotonNetlify.js';
+import { actualizarSola } from './lib/actualizar.js';
 
 // Quien llega desde la dirección vieja trae su sesión y sus ajustes.
 leerTraspaso();
@@ -19,6 +20,9 @@ seguirAlSistema();
 
 // Fuera el botón flotante de Netlify, que tapa el menú.
 sinBotonNetlify();
+
+// Versión nueva: se revisa al volver a la app y cada hora, y se recarga sola.
+actualizarSola();
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
