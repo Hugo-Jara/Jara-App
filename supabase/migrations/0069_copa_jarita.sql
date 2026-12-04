@@ -74,7 +74,7 @@ alter table public.copa_equipos enable row level security;
 alter table public.copa_jugadores enable row level security;
 -- Sin políticas ni grants: solo se lee y escribe por las funciones de abajo.
 
--- La copa de este año: cierre viernes 12 de diciembre a medianoche (hora de Chile).
+-- La copa de este año: cierra al terminar el sábado 12 de diciembre (hora de Chile).
 insert into public.copas (club_id, slug, nombre, cierre, min_jugadores, max_jugadores)
 select id, 'jarita-2026', 'Copa Jarita 2026 · 3ª edición', timestamptz '2026-12-13 00:00:00-03', 5, 10
   from public.clubes order by creado_en limit 1
