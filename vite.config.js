@@ -19,7 +19,12 @@ export default defineConfig({
       // La política de privacidad es una página aparte: el service worker no la
       // reemplaza por la app.
       // skipWaiting y clientsClaim: la versión nueva toma el control al tiro.
-      workbox: { navigateFallbackDenylist: [/\/privacidad(\.html)?$/], skipWaiting: true, clientsClaim: true },
+      // importScripts: las notificaciones al teléfono (public/push-sw.js).
+      workbox: {
+        navigateFallbackDenylist: [/\/privacidad(\.html)?$/, /^\/api\//],
+        skipWaiting: true, clientsClaim: true,
+        importScripts: ['push-sw.js'],
+      },
       includeAssets: ['escudo.jpg', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Jara App · Club Deportivo Hugo Jara',

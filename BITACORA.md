@@ -4,6 +4,17 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-04 · Notificaciones al teléfono (push)
+
+- Ajustes > Notificaciones ya funciona: cada persona las activa en cada teléfono y elige cuáles. Encendidas por defecto: partido nuevo, recordatorio de inscribirse (4, 2 y 1 día antes, solo a quien no ha respondido), avisos y boletín, multas y, para el cuerpo técnico, bajas del partido. Opcionales (apagadas): resultados, tabla, fotos y entrenamiento nuevo.
+- En iPhone solo con la app en la pantalla de inicio (iOS 16.4+); Ajustes explica cómo. Las cuentas de prueba no reciben.
+- Migración `0070_notificaciones_push.sql`: suscripciones, cola y triggers (partidos, avisos, boletín, resultado, tabla, fotos, entrenamientos, multas, bajas). Los partidos de la liga solo avisan si son dentro de 14 días. El recordatorio lo corre pg_cron una vez al día.
+- Envío: Cloudflare Pages Function `functions/api/push.js` (hugojara.cl/api/push), sin librerías (`compartido/webpush.js`, VAPID + aes128gcm con WebCrypto). La base la despierta con pg_net y un secreto compartido; la función pide los envíos con `push_tomar` y borra teléfonos muertos con `push_limpiar`. No pasa por la descarga de Supabase más que unos pocos KB.
+- Secretos fuera del repo: `VAPID_PRIVADA` y `PUSH_SECRETO` en Cloudflare; el secreto también en `push_config` (SQL aparte).
+- Pruebas: `npm run test:push` (base en memoria y el ejemplo oficial del RFC 8291). Pantalla probada en iPhone 13 y Pixel 7 emulados.
+
+---
+
 ## 2026-12-04 · La app se actualiza sola
 
 - Pedido del club: al publicar algo nuevo, quien tenía la app abierta en segundo plano no lo veía hasta cerrarla y abrirla de nuevo. El teléfono solo revisaba si había versión nueva al arrancar la app desde cero.
