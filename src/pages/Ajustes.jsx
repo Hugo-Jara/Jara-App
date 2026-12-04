@@ -4,14 +4,7 @@ import { useSesion } from '../lib/sesion.jsx';
 import { TEMAS, LETRAS, leerAjustes, guardarAjuste } from '../lib/ajustes.js';
 import Icono from '../components/Icono.jsx';
 import MiClave from '../components/MiClave.jsx';
-
-// Avisos que vendrán cuando la app pueda mandar notificaciones al teléfono.
-const AVISOS = [
-  { nombre: 'Inscribirme al partido', desc: 'Si se acerca el partido y no has dicho si vas' },
-  { nombre: 'Fotos nuevas', desc: 'Cuando llegan fotos de un partido en que apareces' },
-  { nombre: 'La liga', desc: 'Cuando se actualizan los resultados o la tabla' },
-  { nombre: 'El Jara Informa', desc: 'Cuando sale un boletín nuevo' },
-];
+import Notificaciones from '../components/Notificaciones.jsx';
 
 // Botones de a uno para elegir entre pocas opciones (tema, letra).
 function Opciones({ etiqueta, opciones, valor, alElegir }) {
@@ -69,20 +62,7 @@ export default function Ajustes() {
       </div>
 
       <div className="seccion">Notificaciones</div>
-      <div className="card ajustes-avisos">
-        <p className="aviso-demo" style={{ marginTop: 0 }}>
-          Muy pronto. Cuando estén listas, la app te podrá avisar al teléfono y aquí eliges cuáles quieres recibir.
-        </p>
-        {AVISOS.map((a) => (
-          <label key={a.nombre} className="ajustes-aviso">
-            <span className="modulo-cuerpo">
-              <span className="modulo-nombre">{a.nombre}</span>
-              <span className="modulo-desc">{a.desc}</span>
-            </span>
-            <input type="checkbox" role="switch" className="interruptor" disabled />
-          </label>
-        ))}
-      </div>
+      <Notificaciones />
 
       {!esDemo && (
         <>
