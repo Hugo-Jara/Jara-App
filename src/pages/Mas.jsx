@@ -8,6 +8,7 @@ import Icono from '../components/Icono.jsx';
 import VerComo from '../components/VerComo.jsx';
 import MiPerfil from '../components/MiPerfil.jsx';
 import { usePuedeAprobarIngresos } from '../lib/ingreso.js';
+import { usePuedoOrganizarCopa } from '../lib/copa.js';
 import { MOSTRAR_MI_CUOTA } from '../lib/cuotaVisible.js';
 
 // Lo administrativo del club vive acá, fuera de la pantalla de inicio.
@@ -16,6 +17,7 @@ export default function Mas() {
   const veFondo = useAccesoFondo();
   const tesoreria = usePlantelesTesoreria();
   const apruebaIngresos = usePuedeAprobarIngresos(persona);
+  const organizaCopa = usePuedoOrganizarCopa();
   const FILAS = [
     { a: '/noticias', icono: 'noticias', nombre: 'Noticias', desc: 'Fotos, novedades y el boletín del club' },
     { a: '/cuota', icono: 'cuota', nombre: 'Mi cuota', desc: 'Tu estado de pago y las fechas que vienen' },
@@ -33,6 +35,10 @@ export default function Mas() {
   // Tesorería, encargados y administradores (migración 0057).
   if (apruebaIngresos) {
     FILAS.unshift({ a: '/ingresos', icono: 'club', nombre: 'Pases de ingreso', desc: 'Aprobar a quienes pidieron entrar a la app' });
+  }
+  // Organizadores de la copa y administradores (migración 0069).
+  if (organizaCopa) {
+    FILAS.unshift({ a: '/organizar-copa', icono: 'jugadores', nombre: 'Copa Jarita', desc: 'Equipos inscritos: aprobar, pagos y Excel' });
   }
   // El tablero de ejemplo se ve solo en modo demostración.
   if (esDemo && accesoTablero(persona).puedeVer && !tesoreria?.length) {

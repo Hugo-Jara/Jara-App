@@ -23,6 +23,8 @@ import SubirFiesta from '../components/SubirFiesta.jsx';
 import BotonDocumental from '../components/BotonDocumental.jsx';
 import { useFiesta, fiestaVisible } from '../lib/fiesta.js';
 import { Miniatura } from './Fiesta20.jsx';
+import { MOSTRAR_COPA, useCopaPublica, miLink } from '../lib/copa.js';
+import { cierreTexto } from './Copa.jsx';
 
 // Temporal: fotos y videos del carrete de los 20 años (se apaga en src/lib/fiesta.js).
 function Fiesta20() {
@@ -43,6 +45,31 @@ function Fiesta20() {
       <BotonDocumental />
       <Link to="/fiesta-20" className="ver-mas" style={{ marginTop: 14 }}>
         {archivos.length ? `Ver la galería (${archivos.length})` : 'Ver la galería'} <Icono nombre="flecha" size={16} />
+      </Link>
+    </section>
+  );
+}
+
+// La copa del Ministerio de Deportes: inscripción por equipos (0069). Toma el
+// lugar que tenía la fiesta de los 20 años. Se apaga en src/lib/copa.js.
+function CopaTarjeta() {
+  const { copa } = useCopaPublica();
+  const mio = miLink.leer();
+  if (!copa) return null;
+  return (
+    <section className="card accion copa-tarjeta">
+      <div className="sobretitulo">Ministerio de Deportes</div>
+      <h2 className="accion-titulo display">{copa.nombre}</h2>
+      <p className="accion-dato tenue">
+        {copa.abierta
+          ? `Inscribe a tu equipo hasta el ${cierreTexto(copa.cierre)}. Se inscribe el equipo completo (${copa.min} a ${copa.max} jugadores): lo hace solo el delegado. Pueden jugar amigos de fuera del Jara.`
+          : 'Las inscripciones cerraron.'}
+      </p>
+      {mio
+        ? <Link to={`/copa/equipo/${mio.token}`} className="btn">Ver mi equipo: {mio.nombre}</Link>
+        : copa.abierta && <Link to="/copa" className="btn">Inscribir un equipo</Link>}
+      <Link to="/copa" className="ver-mas" style={{ marginTop: 14 }}>
+        Equipos inscritos ({copa.equipos.length}) <Icono nombre="flecha" size={16} />
       </Link>
     </section>
   );
@@ -307,6 +334,7 @@ export default function Inicio() {
       <Bienvenida />
       {apruebaIngresos && <PasesPendientes />}
       <HonorariosPorPagar persona={persona} />
+      {MOSTRAR_COPA && <CopaTarjeta />}
       {fiestaVisible() && <Fiesta20 />}
       {!boletin.leida && <BoletinInicio b={boletin} />}
       {partidos.cargando

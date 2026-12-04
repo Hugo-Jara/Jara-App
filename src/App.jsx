@@ -35,6 +35,8 @@ import Ajustes from './pages/Ajustes.jsx';
 import ConoceElClub from './pages/ConoceElClub.jsx';
 import Fiesta20 from './pages/Fiesta20.jsx';
 import Documental from './pages/Documental.jsx';
+import Copa from './pages/Copa.jsx';
+import CopaOrganizar from './pages/CopaOrganizar.jsx';
 
 export default function App() {
   const { cargando, sesion, persona, sinConexion, esDemo, ofrecerClave } = useSesion();
@@ -47,6 +49,8 @@ export default function App() {
   if (pathname.startsWith('/solicitar/')) return <Solicitar />;
   // Para quien no es del club: página pública, sin cuenta y sin datos de la base.
   if (pathname === '/conoce-el-club') return <ConoceElClub />;
+  // Inscripción de equipos a la copa: pública, la usan socios y gente de fuera.
+  if (pathname === '/copa' || pathname.startsWith('/copa/')) return <Copa conSesion={esDemo || !!sesion} />;
 
   // En modo demostración, /ingreso muestra la pantalla de entrada para revisarla.
   if (esDemo && pathname === '/ingreso') return <Ingreso />;
@@ -99,6 +103,7 @@ export default function App() {
           <Route path="/fotos-partidos" element={<FotosDrive />} />
           <Route path="/fiesta-20" element={<Fiesta20 />} />
           <Route path="/documental" element={<Documental />} />
+          <Route path="/organizar-copa" element={<CopaOrganizar />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Marco>
