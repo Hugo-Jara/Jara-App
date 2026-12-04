@@ -85,9 +85,9 @@ await assert.rejects(suscribir('prueba'), /cuentas de prueba/);
 await assert.rejects(suscribir(null), /Primero entra/);
 await assert.rejects(rpc('com', 'push_guardar($1,$2,$3,null)', ['http://inseguro.cl/x', P256, AUTH]), /check/);
 assert.deepEqual(await rpc('jugadorJueves', 'push_mis_avisos($1)', [ep('jugadorJueves')]),
-  { partidos: false, recordatorios: false, comunicaciones: true, multas: false, bajas: true, resultados: false, tabla: false, fotos: false, entrenamientos: false });
+  { partidos: false, recordatorios: false, comunicaciones: true, multas: false, bajas: true, mvp: true, resultados: false, tabla: false, fotos: false, entrenamientos: false });
 assert.deepEqual(await rpc('com', 'push_mis_avisos($1)', [ep('com')]),
-  { partidos: true, recordatorios: true, comunicaciones: true, multas: true, bajas: true, resultados: false, tabla: false, fotos: false, entrenamientos: false });
+  { partidos: true, recordatorios: true, comunicaciones: true, multas: true, bajas: true, mvp: true, resultados: false, tabla: false, fotos: false, entrenamientos: false });
 // Cambiar una sola preferencia no toca las otras.
 await suscribir('jugadorJueves', { tabla: true });
 assert.equal((await rpc('jugadorJueves', 'push_mis_avisos($1)', [ep('jugadorJueves')])).comunicaciones, true);
@@ -170,6 +170,24 @@ assert.deepEqual(await tomar(), []);
 await db.query("insert into partido_respuestas(partido_id, persona_id, estado) values ($1,$2,'baja')", [partido, uuid(14)]);
 assert.deepEqual(await tomar(), []);
 console.log('OK · Bajas: al cuerpo técnico del plantel, menos a quien se bajó');
+
+// Votar al jugador del partido: al abrirse (resultado + quién jugó), solo a quien puede votar.
+const { rows: [jugado] } = await db.query(`insert into partidos(club_id, equipo_id, rival, fecha, liga_partido)
+  values ($1,$2,'Votación ficticia', hoy() - 2, 99) returning *`, [CLUB, sabado]);
+await db.query('update partidos set goles_favor = 1, goles_contra = 0 where id = $1', [jugado.id]);
+envios = await tomar();
+assert.deepEqual(quienes(envios), ['jugadorSabado'], 'sin quién jugó: solo el aviso opcional de resultado');
+await db.query('insert into partido_jugadores(partido_id, persona_id) values ($1,$2),($1,$3)', [jugado.id, uuid(18), uuid(10)]);
+envios = await tomar();
+// Votan: los que jugaron (bajado, com) y el cuerpo técnico del plantel (jugadorSabado, 2 teléfonos).
+assert.deepEqual(quienes(envios), ['bajado', 'com', 'jugadorSabado', 'jugadorSabado']);
+assert.match(envios[0].mensaje.titulo, /^¿Quién fue el mejor vs Votación ficticia\?/);
+await db.query(`insert into partido_votos(partido_id, votante_id, elegido_id) values ($1,$2,$3)`, [jugado.id, uuid(18), uuid(10)]);
+await db.query("update push_cola set creado_en = now() - interval '1 day' where etiqueta = $1", ['mvp-' + jugado.id]);
+await db.query('select push_recordar_partidos()');
+envios = (await tomar()).filter((e) => /Todavía no votas/.test(e.mensaje.titulo));
+assert.deepEqual(quienes(envios), ['com', 'jugadorSabado', 'jugadorSabado'], 'el que ya votó no recibe el recordatorio');
+console.log('OK · Votar al jugador del partido: al abrirse y 2 días después, solo a quien no ha votado');
 
 // Opcionales (apagados por defecto): solo el teléfono que los encendió.
 await db.query('update partidos set goles_favor = 3, goles_contra = 1 where id = $1', [partido]);

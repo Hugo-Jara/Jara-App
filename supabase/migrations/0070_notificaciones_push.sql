@@ -2,8 +2,8 @@
 --
 -- Cada persona activa las notificaciones en Ajustes, en cada teléfono, y elige
 -- cuáles quiere. Vienen encendidas: partido nuevo, recordatorio de inscribirse,
--- comunicaciones (avisos y boletín), multas y, para el cuerpo técnico, bajas
--- de jugadores. Vienen apagadas: resultados,
+-- comunicaciones (avisos y boletín), votar al jugador del partido, multas y,
+-- para el cuerpo técnico, bajas de jugadores. Vienen apagadas: resultados,
 -- tabla, fotos y entrenamiento nuevo.
 --   - push_suscripciones: un teléfono por fila (la dirección del servicio de
 --     push y sus llaves públicas). Cerrada a la app: solo RPC.
@@ -14,6 +14,8 @@
 --         respondido (pg_cron, se programa aparte),
 --       · aviso de Comunicaciones nuevo o "volver a notificar",
 --       · boletín publicado por primera vez,
+--       · votar al jugador del partido: al abrirse la votación y 2 días
+--         después del partido, solo a quien puede votar y no ha votado,
 --       · resultado nuevo, tabla actualizada, fotos del partido,
 --       · entrenamiento nuevo,
 --       · multa por bajarse tarde de un entrenamiento (solo a quien la debe),
@@ -37,6 +39,7 @@ create table public.push_suscripciones (
   comunicaciones boolean not null default true,
   multas         boolean not null default true,
   bajas          boolean not null default true,
+  mvp            boolean not null default true,
   resultados     boolean not null default false,
   tabla          boolean not null default false,
   fotos          boolean not null default false,
@@ -55,7 +58,8 @@ create table public.push_cola (
   solo_sin_respuesta boolean not null default false,  -- recordatorio: solo a quien no ha respondido
   solo_tecnicos boolean not null default false,       -- solo al cuerpo técnico del plantel
   sin_persona uuid,                                   -- a todos menos a esta persona
-  tipo        text not null check (tipo in ('partidos', 'recordatorios', 'comunicaciones', 'multas', 'bajas',
+  solo_votantes boolean not null default false,       -- MVP: solo a quien puede votar y no ha votado
+  tipo        text not null check (tipo in ('partidos', 'recordatorios', 'comunicaciones', 'multas', 'bajas', 'mvp',
                                             'resultados', 'tabla', 'fotos', 'entrenamientos')),
   titulo      text not null,
   cuerpo      text not null,
@@ -106,6 +110,7 @@ begin
     comunicaciones = coalesce((a->>'comunicaciones')::boolean, v.comunicaciones),
     multas         = coalesce((a->>'multas')::boolean, v.multas),
     bajas          = coalesce((a->>'bajas')::boolean, v.bajas),
+    mvp            = coalesce((a->>'mvp')::boolean, v.mvp),
     resultados     = coalesce((a->>'resultados')::boolean, v.resultados),
     tabla          = coalesce((a->>'tabla')::boolean, v.tabla),
     fotos          = coalesce((a->>'fotos')::boolean, v.fotos),
@@ -125,7 +130,7 @@ $$;
 create function public.push_mis_avisos(p_endpoint text)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('partidos', s.partidos, 'recordatorios', s.recordatorios,
-           'comunicaciones', s.comunicaciones, 'multas', s.multas, 'bajas', s.bajas, 'resultados', s.resultados,
+           'comunicaciones', s.comunicaciones, 'multas', s.multas, 'bajas', s.bajas, 'mvp', s.mvp, 'resultados', s.resultados,
            'tabla', s.tabla, 'fotos', s.fotos, 'entrenamientos', s.entrenamientos)
     from public.push_suscripciones s
    where s.endpoint = p_endpoint and s.persona_id = public.mi_persona_id();
@@ -200,7 +205,7 @@ create trigger push_partido_nuevo after insert on public.partidos
   for each row execute function public.push_partido_nuevo();
 
 -- Recordatorio de inscribirse: 4, 2 y 1 día antes, solo a quien no ha
--- respondido. Lo corre pg_cron una vez al día (se programa aparte).
+-- respondido (y el de votar al jugador del partido). Lo corre pg_cron una vez al día (se programa aparte).
 create function public.push_recordar_partidos()
 returns int language plpgsql security definer set search_path = public as $$
 declare
@@ -219,6 +224,10 @@ begin
       '/partidos/' || p.id, 'partido-' || p.id, true);
     n := n + 1;
   end loop;
+  -- Votar al jugador del partido: recordatorio 2 días después.
+  for p in select * from public.partidos where fecha = public.hoy() - 2 and goles_favor is not null loop
+    perform public.push_mvp(p, true);
+  end loop;
   return n;
 end;
 $$;
@@ -232,12 +241,46 @@ begin
       case when new.goles_favor > new.goles_contra then 'Ganamos ' when new.goles_favor < new.goles_contra then 'Perdimos '
            else 'Empatamos ' end || new.goles_favor || '-' || new.goles_contra || ' vs ' || new.rival,
       'Mira el resultado y las estadísticas del partido.', '/partidos/' || new.id, 'resultado-' || new.id);
+    perform public.push_mvp(new);
   end if;
   return null;
 end;
 $$;
 create trigger push_resultado after update of goles_favor on public.partidos
   for each row execute function public.push_resultado();
+
+-- Votar al jugador del partido: cuando la votación se abre (hay resultado y
+-- se anotó quién jugó, en cualquier orden) y, en el recordatorio diario, 2
+-- días después del partido. Solo a quien puede votar y todavía no vota.
+create function public.push_mvp(p public.partidos, p_recordatorio boolean default false)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.mvp_abierta(p)
+     and not exists (select 1 from public.push_cola
+                      where etiqueta = 'mvp-' || p.id and creado_en > now() - interval '12 hours') then
+    insert into public.push_cola (club_id, equipo_id, partido_id, solo_votantes, tipo, titulo, cuerpo, url, etiqueta)
+    values (p.club_id, p.equipo_id, p.id, true, 'mvp',
+            left(case when p_recordatorio then 'Todavía no votas al mejor vs ' || p.rival
+                      else '¿Quién fue el mejor vs ' || p.rival || '?' end, 120),
+            'Vota por el jugador del partido. Tienes hasta el ' || public.push_dia(p.fecha + 6) || '.',
+            '/partidos/' || p.id, 'mvp-' || p.id);
+    perform public.push_despertar();
+  end if;
+end;
+$$;
+
+create function public.push_mvp_jugadores()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  p public.partidos;
+begin
+  select * into p from public.partidos where id = new.partido_id;
+  if found then perform public.push_mvp(p); end if;
+  return null;
+end;
+$$;
+create trigger push_mvp_jugadores after insert on public.partido_jugadores
+  for each row execute function public.push_mvp_jugadores();
 
 -- Tabla actualizada (como mucho un aviso por plantel cada 6 horas: la liga
 -- puede traer varias tablas por plantel de una vez).
@@ -405,14 +448,20 @@ begin
      where c.id = any(v_ids)
        and case c.tipo when 'partidos' then s.partidos when 'recordatorios' then s.recordatorios
                        when 'comunicaciones' then s.comunicaciones when 'multas' then s.multas
-                       when 'bajas' then s.bajas
+                       when 'bajas' then s.bajas when 'mvp' then s.mvp
                        when 'resultados' then s.resultados when 'tabla' then s.tabla
                        when 'fotos' then s.fotos when 'entrenamientos' then s.entrenamientos end
        and (c.persona_id is null or c.persona_id = p.id)
        and (c.sin_persona is null or c.sin_persona <> p.id)
        and (not c.solo_tecnicos or public.es_tecnico_de(p.id, c.equipo_id))
-       and (c.equipo_id is null or exists (select 1 from public.persona_equipos pe
+       -- MVP: también votan los refuerzos de otro plantel que jugaron.
+       and (c.equipo_id is null or c.solo_votantes or exists (select 1 from public.persona_equipos pe
                                             where pe.persona_id = p.id and pe.equipo_id = c.equipo_id))
+       and (not c.solo_votantes or (
+             exists (select 1 from public.partidos pa, public.mvp_votantes(pa) v(id)
+                      where pa.id = c.partido_id and v.id = p.id)
+             and not exists (select 1 from public.partido_votos pv
+                              where pv.partido_id = c.partido_id and pv.votante_id = p.id)))
        and (not c.solo_sin_respuesta or not exists (select 1 from public.partido_respuestas r
                                                      where r.partido_id = c.partido_id and r.persona_id = p.id))
      ), '[]'::jsonb);
@@ -439,6 +488,7 @@ revoke all on function
   public.push_encolar(uuid, uuid, uuid, uuid, text, text, text, text, text, boolean),
   public.push_dia(date), public.push_cuando(public.partidos),
   public.push_partido_nuevo(), public.push_recordar_partidos(), public.push_resultado(), public.push_tabla(),
+  public.push_mvp(public.partidos, boolean), public.push_mvp_jugadores(),
   public.push_fotos(), public.push_entrenamiento(), public.push_multa(), public.push_baja(), public.push_aviso(), public.push_boletin(),
   public.push_secreto_ok(text), public.push_tomar(text), public.push_limpiar(text, text[])
   from public, anon, authenticated;

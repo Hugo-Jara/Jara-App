@@ -9,6 +9,7 @@ export const TIPOS = [
   { clave: 'partidos', nombre: 'Partido nuevo', desc: 'Cuando hay un partido de tu plantel' },
   { clave: 'recordatorios', nombre: 'Inscribirme al partido', desc: '4, 2 y 1 día antes, si no has dicho si vas' },
   { clave: 'comunicaciones', nombre: 'Avisos y boletín', desc: 'Avisos del club y cada El Jara Informa nuevo' },
+  { clave: 'mvp', nombre: 'Votar al mejor del partido', desc: 'Cuando se abre la votación, si jugaste o eres del cuerpo técnico' },
   { clave: 'multas', nombre: 'Multas', desc: 'Si te queda una multa por pagar' },
   { clave: 'bajas', nombre: 'Bajas del partido', desc: 'Solo cuerpo técnico: cuando un jugador se baja' },
   { clave: 'resultados', nombre: 'Resultados', desc: 'Cuando se anota el marcador de un partido', opcional: true },
