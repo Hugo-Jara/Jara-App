@@ -57,7 +57,10 @@ export function revisarEquipo(e, min, max) {
     else vistos.set(r, i);
   });
   let general = '';
-  if (e.jugadores.length < min) general = `Faltan ${min - e.jugadores.length} para el mínimo de ${min} jugadores (contándote a ti).`;
+  if (e.jugadores.length < min) {
+    const n = min - e.jugadores.length;
+    general = `${n === 1 ? 'Falta 1' : `Faltan ${n}`} para el mínimo de ${min} jugadores (contándote a ti).`;
+  }
   else if (e.jugadores.length > max) general = `El máximo es ${max} jugadores.`;
   else if (Object.keys(campos).length) general = 'Revisa los datos marcados en rojo.';
   return { general, campos };
