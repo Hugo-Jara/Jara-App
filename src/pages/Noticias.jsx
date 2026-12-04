@@ -4,6 +4,7 @@ import BoletinModulo from '../components/boletin/BoletinModulo.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useNoticias, TIPOS, portada } from '../lib/noticias.js';
 import { Foto } from '../components/Carrusel.jsx';
+import { documentalListo } from '../lib/documental.js';
 
 export default function Noticias() {
   const { publicaciones, puedePublicar } = useNoticias();
@@ -18,6 +19,17 @@ export default function Noticias() {
         <h1 className="titulo display">Noticias del Jara</h1>
         {puedePublicar && <Link to="/noticias/nueva" className="btn chico">Publicar</Link>}
       </div>
+
+      {/* El documental de los 20 años: antes estaba en la tarjeta de la fiesta de Inicio. */}
+      {documentalListo() && (
+        <Link to="/documental" className="card noticias-documental">
+          <span className="noticias-documental-play" aria-hidden="true">▶</span>
+          <span>
+            <span className="sobretitulo">20 años del Jara</span>
+            <strong>Ver el documental</strong>
+          </span>
+        </Link>
+      )}
 
       <div className="filtros" role="tablist" aria-label="Tipo de publicación">
         {[['todo', 'Todo'], ...Object.entries(TIPOS).map(([k, v]) => [k, k === 'boletin' ? 'El Jara Informa' : k === 'aviso' ? 'Avisos' : v])].map(([clave, texto]) => (

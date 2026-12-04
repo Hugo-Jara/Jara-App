@@ -4,6 +4,21 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-04 · Inscripción de equipos a la Copa Jarita
+
+- Pedido del club: el Ministerio de Deportes organiza la Copa Jarita 2026 (3ª edición), donde juegan socios y gente de fuera del Jara, y quería las inscripciones por la app. Se inscribe el **equipo**, no la persona.
+- Página pública sin cuenta `/copa` (igual que el link de Compras): la abre un socio desde Inicio o alguien de fuera con el link. Primero pregunta si eres el delegado; si eres jugador, te dice que le pidas al delegado que te agregue y muestra los equipos ya inscritos (solo nombre, camiseta y cuántos son).
+- El formulario es el de la planilla del Ministerio: nombre del equipo, color de camiseta y por jugador nombre, apellido, RUT y año de ingreso al Jara ("No es del Jara" para los de fuera). El delegado es el jugador 1 y deja su celular. No se envía con menos de 5 ni más de 10; revisa el RUT, que nadie esté dos veces en la lista ni en otro equipo, y que el nombre del equipo no se repita. Guarda un borrador en el teléfono.
+- Al inscribir, el delegado recibe su link (`/copa/equipo/<código>`) para ver cómo va su equipo, cómo pagar y corregir la lista hasta el cierre (corregir lo deja por revisar de nuevo).
+- Organizadores (administradores y quienes tienen `personas.organiza_copa`, se da por SQL): Más > Copa Jarita (`/organizar-copa`). Aprueban, rechazan con motivo, marcan quién pagó, cambian la fecha de cierre y bajan un Excel (hoja resumen + una hoja por equipo con las columnas de la planilla), armado en el navegador sin librerías (`src/lib/xlsx.js`).
+- Migración `0069_copa_jarita.sql`: tablas `copas`, `copa_equipos`, `copa_jugadores` (sin acceso directo), copa `jarita-2026` con cierre el 12/12 a medianoche, `copas.como_pagar` (texto que se llena por SQL), y las funciones `copa_publica`, `copa_inscribir`, `copa_mi_equipo`, `copa_editar` (sin cuenta) y `copa_puedo_organizar`, `copa_organizar`, `copa_resolver`, `copa_marcar_pagado`, `copa_cambiar_cierre` (organizadores; las cuentas de prueba no).
+- Inicio: la tarjeta de la fiesta de los 20 años se apaga (`MOSTRAR_FIESTA = false`) y en su lugar va la tarjeta de la copa. El documental pasa a Noticias, arriba de los filtros. Las fotos de la fiesta siguen en Storage.
+- Consumo: solo texto, unos pocos KB por equipo.
+
+**Comprobado:** `npm run build`, `npm run test:db` completo (incluye `supabase/tests/copa.mjs`, 37 pruebas que no dependen de la fecha real), `npm run test:pedidos`, `npm run test:copa` (también el Excel) y `npm run test:documental`. En iPhone 13 y Pixel 7 emulados (modo demostración): tarjeta de Inicio, "soy jugador", formulario con faltantes y RUT malo, equipo inscrito con su link, panel de organizadores y documental en Noticias, sin desborde horizontal ni errores en consola.
+
+---
+
 ## 2026-12-01 · Refuerzos en un partido
 
 - Pedido del club: cuando a un plantel le falta gente juega con refuerzos (un jugador de otro plantel, por ejemplo del Junior, o una "galleta" que no está en la app). Antes había que meterlos al plantel, lo que ensuciaba la nómina y la planilla de Tesorería, y la importación los volvía a meter o sacar.

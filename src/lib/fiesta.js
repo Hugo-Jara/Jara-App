@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, esDemo, llamar } from './supabase.js';
 
-export const MOSTRAR_FIESTA = true;
+export const MOSTRAR_FIESTA = false; // apagada el 4/12: su lugar en Inicio es de la copa
 // Igual que fiesta_abierta() en la base: fin del domingo 30 de noviembre (Chile).
 // La galería se puede seguir mirando una semana más.
 export const SUBIR_HASTA = new Date('2026-12-01T00:00:00-03:00');
