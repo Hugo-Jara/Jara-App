@@ -4,6 +4,17 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-05 · Fotos del plantel en cada partido
+
+- Pedido del club: en cada partido, las fotos tienen dos partes: **De la liga** (las del fotógrafo, como antes) y **Del plantel**, que suben los jugadores, capitanes, cuerpo técnico, refuerzos de ese partido y administradores, desde el día del partido. Todo el club las ve. Borra quien la subió, el capitán del plantel o un administrador (con confirmación).
+- No pasan por Supabase (la descarga del plan gratis se pasó en noviembre): el teléfono achica la foto a JPEG de 2048 px y la manda a un mini programa de Apps Script de la cuenta del club (`scripts/apps-script/fotos-del-plantel.gs`, en el repo sin el secreto), que la guarda en el Drive del club, unidad "Fotos y Videos" > "Fotos del plantel/<día> <plantel> vs <rival>". Se muestran desde el Drive, igual que las de la liga.
+- Confianza sin llaves en el navegador: la base entrega un ticket firmado (HMAC-SHA256, 2 horas, para un partido y una persona); el mini programa lo revisa, guarda y devuelve el id del archivo firmado; la base solo anota archivos con esa firma. Para borrar, la base firma y el mini programa manda el archivo a la papelera.
+- Migración `0071_fotos_del_plantel.sql`: `fotos_plantel`, `fotos_plantel_config` (link y secreto, se llenan con un SQL aparte), `fotos_plantel_permiso`, `fotos_plantel_guardar`, `fotos_plantel_de_partido`, `fotos_plantel_borrar`. Tope: 60 fotos por persona por partido. Las cuentas de prueba no suben. Aviso al teléfono tipo "fotos" (opcional), máximo uno por partido cada 6 horas.
+
+**Comprobado:** `npm run build`, `npm run test:db` completo (incluye `supabase/tests/fotos_plantel.mjs`, 49 pruebas que corren el mini programa real contra la base con un Drive de mentira). En iPhone 13 y Pixel 7 emulados (modo demostración, `tests/fotos-plantel-e2e.mjs`): pestañas, subir dos fotos con avance, visor con autor, borrar con confirmación, sin desborde ni errores en consola.
+
+---
+
 ## 2026-12-04 · Notificaciones al teléfono (push)
 
 - Ajustes > Notificaciones ya funciona: cada persona las activa en cada teléfono y elige cuáles. Encendidas por defecto: partido nuevo, recordatorio de inscribirse (4, 2 y 1 día antes, solo a quien no ha respondido), avisos y boletín, votar al jugador del partido (al abrirse y 2 días después, solo a quien no ha votado), multas y, para el cuerpo técnico, bajas del partido. Opcionales (apagadas): resultados, tabla, fotos y entrenamiento nuevo.

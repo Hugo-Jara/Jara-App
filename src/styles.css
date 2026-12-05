@@ -1111,3 +1111,8 @@ label.tes-imp-check { display: flex; align-items: center; gap: 10px; margin: 0; 
 .noticias-documental .sobretitulo { display: block; margin-bottom: 2px; }
 .noticias-documental-play { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--red); color: #fff; font-size: 16px; padding-left: 3px; }
 .copa-campo select { padding-left: 10px; padding-right: 4px; font-size: 15px; }
+
+/* Fotos del partido: pestañas liga / plantel (0071) */
+.fotos-pestanas { margin: 8px 0 4px; }
+.fotos-pestanas .segmento { min-height: 40px; font-size: 14px; }
+.visor-autor { align-self: center; color: var(--text-dim); font-size: 14px; }
