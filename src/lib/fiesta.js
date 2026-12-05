@@ -23,10 +23,10 @@ const UNA_HORA = 60 * 60;
 export const megas = (b) => `${(b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 1 : 0).replace('.', ',')} MB`;
 
 export const esVideo = (archivo) => archivo.type.startsWith('video/') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(archivo.name);
-const esFoto = (archivo) => archivo.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(archivo.name);
+export const esFoto = (archivo) => archivo.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(archivo.name);
 
 // Achica una imagen (o un cuadro) a JPEG, sin recortar.
-function aJpeg(fuente, ancho, alto, lado, calidad) {
+export function aJpeg(fuente, ancho, alto, lado, calidad) {
   const k = Math.min(1, lado / Math.max(ancho, alto));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(ancho * k));
@@ -37,7 +37,7 @@ function aJpeg(fuente, ancho, alto, lado, calidad) {
   return new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error('No pudimos preparar la foto'))), 'image/jpeg', calidad));
 }
 
-async function prepararFoto(archivo) {
+export async function prepararFoto(archivo) {
   const bmp = await createImageBitmap(archivo, { imageOrientation: 'from-image' }).catch(() => null)
     ?? await createImageBitmap(archivo).catch(() => { throw new Error('No pudimos abrir esa foto. Prueba con otra (JPG o PNG).'); });
   try {
