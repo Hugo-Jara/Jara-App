@@ -32,6 +32,7 @@ import Tablero from './pages/Tablero.jsx';
 import Tesoreria from './pages/Tesoreria.jsx';
 import Perfil from './pages/Perfil.jsx';
 import Planteles from './pages/Planteles.jsx';
+import PlantelGestionar from './pages/PlantelGestionar.jsx';
 import FotosDrive from './pages/FotosDrive.jsx';
 import Ajustes from './pages/Ajustes.jsx';
 import ConoceElClub from './pages/ConoceElClub.jsx';
@@ -104,6 +105,7 @@ export default function App() {
           <Route path="/perfil" element={<Perfil />} />
           <Route path="/perfil/:id" element={<Perfil />} />
           <Route path="/planteles" element={<Planteles />} />
+          <Route path="/planteles/:id/gestionar" element={<PlantelGestionar />} />
           <Route path="/fotos-partidos" element={<FotosDrive />} />
           <Route path="/fiesta-20" element={<Fiesta20 />} />
           <Route path="/documental" element={<Documental />} />

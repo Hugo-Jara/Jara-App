@@ -8,6 +8,8 @@ import { pesos } from '../lib/pedido.js';
 import { hoyIso } from '../lib/fechas.js';
 import { plural } from '../lib/texto.js';
 import ImportarPlanilla, { UltimaImportacion } from '../components/ImportarPlanilla.jsx';
+import { useGestionPlantel } from '../lib/plantel.js';
+import FaltaEnPlanilla from '../components/FaltaEnPlanilla.jsx';
 
 // Tesorería de cada plantel (Fase 5). El tesorero ve y edita solo su plantel;
 // Hacienda y los administradores, todos. La base rechaza a cualquier otra cuenta.
@@ -89,6 +91,7 @@ function Plantel({ equipo, nombre }) {
         <p className="aviso-demo tes-solo-mirar">Estás en modo solo mirar: puedes ver todo, pero no cambiar cuotas, condiciones ni pagos. Las cuentas de prueba siempre entran así; para editar, entra con tu cuenta normal.</p>
       )}
       <UltimaImportacion importacion={p.importacion} />
+      <CambiosDelPlantel equipo={equipo} />
       {editar && <ImportarPlanilla plantel={nombre} acciones={t.acciones} />}
       {p.cuotas.length === 0 && (
         <p className="item-comentario">Todavía no hay cuotas para esta temporada. {editar ? 'Importa la planilla o parte por la pestaña Cuotas.' : ''}</p>
@@ -660,3 +663,11 @@ function Caja({ p, editar, acciones }) {
     </>
   );
 }
+
+// Lo que el capitán o el cuerpo técnico cambiaron en el plantel desde la app
+// y falta pasar a la planilla común (0073). Solo se muestra si hay algo.
+function CambiosDelPlantel({ equipo }) {
+  const g = useGestionPlantel(equipo);
+  return <FaltaEnPlanilla pendientes={g.datos?.pendientes} paraTesorero />;
+}
+
