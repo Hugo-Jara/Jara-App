@@ -4,6 +4,16 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-09 · Arreglo: no se podía inscribir un equipo en la Copa Jarita
+
+- Al apretar "Inscribir equipo" (y al corregir el equipo con el link del delegado) salía "DELETE requires a WHERE clause". `copa_guardar` (0069) vaciaba su tabla temporal con `delete from _copa_lista;` y Supabase rechaza todo DELETE sin WHERE en las llamadas de la app (pg_safeupdate). Las pruebas locales no traen esa extensión, por eso pasó.
+- Migración `0072_copa_arreglar_inscripcion.sql`: la misma función con `where true` en ese DELETE. No cambia datos ni permisos.
+- `supabase/tests/copa.mjs` suma una prueba que revisa que ninguna función de la base haga DELETE sin WHERE (falla sin 0072, pasa con ella).
+
+**Comprobado:** `npm run test:copa` (38 pruebas) y `npm run build`.
+
+---
+
 ## 2026-12-05 · Fotos del plantel en cada partido
 
 - Pedido del club: en cada partido, las fotos tienen dos partes: **De la liga** (las del fotógrafo, como antes) y **Del plantel**, que suben los jugadores, capitanes, cuerpo técnico, refuerzos de ese partido y administradores, desde el día del partido. Todo el club las ve. Borra quien la subió, el capitán del plantel o un administrador (con confirmación).
