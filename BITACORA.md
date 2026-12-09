@@ -4,6 +4,17 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-09 · El cuerpo técnico y el capitán suman y sacan jugadores
+
+- Pedido del club: los planteles dependían de que el tesorero actualizara la planilla común e importara. Ahora en Planteles aparece **Sumar o sacar jugadores** (`/planteles/:id/gestionar`) para el capitán, el cuerpo técnico de ese plantel, su tesorero y los administradores (las cuentas de prueba no).
+- Sumar pide Nombre, Apellido paterno, Apellido materno y RUT; correo y celular son opcionales (con el correo la persona entra directo). Si el RUT ya es de alguien del club, se suma esa persona sin duplicarla; si no hay RUT pero hay una sola persona con el mismo nombre sin RUT, se usa esa. Sacar quita solo el rol de jugador en ese plantel; al capitán, al cuerpo técnico y a uno mismo no se les puede sacar desde ahí.
+- No toca la plata: cada cambio queda en `plantel_cambios` y se muestra como **Falta en la planilla** en esa pantalla y en Tesorería (con botón para copiar la fila). El aviso se va solo cuando la tesorería de la temporada calza (alta activa / baja inactiva) tras importar la planilla.
+- Migración `0073_cuerpo_tecnico_suma_jugadores.sql`: `plantel_cambios`, `plantel_gestionables`, `plantel_gestion`, `plantel_sumar_jugador`, `plantel_sacar_jugador`.
+
+**Comprobado:** `npm run test:db` completo (incluye `supabase/tests/plantel.mjs`, 34 pruebas) y `npm run build`. En iPhone 13 y Pixel 7 emulados (modo demostración, `tests/plantel-e2e.mjs`): sumar con revisión de RUT, sacar, aviso en Tesorería, sin desborde ni errores en consola.
+
+---
+
 ## 2026-12-05 · Fotos del plantel en cada partido
 
 - Pedido del club: en cada partido, las fotos tienen dos partes: **De la liga** (las del fotógrafo, como antes) y **Del plantel**, que suben los jugadores, capitanes, cuerpo técnico, refuerzos de ese partido y administradores, desde el día del partido. Todo el club las ve. Borra quien la subió, el capitán del plantel o un administrador (con confirmación).

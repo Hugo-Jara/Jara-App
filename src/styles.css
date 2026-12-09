@@ -1116,3 +1116,14 @@ label.tes-imp-check { display: flex; align-items: center; gap: 10px; margin: 0; 
 .fotos-pestanas { margin: 8px 0 4px; }
 .fotos-pestanas .segmento { min-height: 40px; font-size: 14px; }
 .visor-autor { align-self: center; color: var(--text-dim); font-size: 14px; }
+
+/* ---------------------------------------------------------------------------
+   Sumar o sacar jugadores del plantel (0073)
+   --------------------------------------------------------------------------- */
+.plantel-gestionar-boton { margin-top: 14px; }
+.plantel-falta, .plantel-gestion { margin-top: 14px; }
+.plantel-falta .items { margin-bottom: 0; padding: 0; }
+.etiqueta.plantel-baja { border-color: var(--rose); color: var(--rose); }
+.plantel-copiar { margin-top: 10px; font-size: 13.5px; }
+.plantel-gestion-fila .btn.chico { min-height: 36px; padding: 7px 14px; }
+.plantel-gestion-fila .error { text-align: left; margin-top: 6px; }

@@ -6,6 +6,7 @@ import FotoJugador from '../components/FotoJugador.jsx';
 import NombreConApodo from '../components/NombreConApodo.jsx';
 import BuscarJugador from '../components/BuscarJugador.jsx';
 import { personasDePlanteles } from '../lib/buscar.js';
+import { plantelesGestionables } from '../lib/plantel.js';
 
 // Los jugadores de cada plantel con su foto, dorsal y posición. Tocando uno se
 // abre su perfil. Arriba, un buscador para encontrar a alguien de cualquier plantel.
@@ -15,6 +16,7 @@ export default function Planteles() {
   const [fotos, setFotos] = useState({});
   const [elegido, setElegido] = useState('');
   const [error, setError] = useState('');
+  const [gestiono, setGestiono] = useState([]);
 
   useEffect(() => {
     leerPlanteles().then(async (l) => {
@@ -24,6 +26,7 @@ export default function Planteles() {
       setFotos(await urlsDeFotos(l.flatMap((e) => e.jugadores.map((j) => j.foto_ruta))));
     }, (e) => setError(e.message));
   }, [persona]);
+  useEffect(() => { plantelesGestionables().then(setGestiono, () => setGestiono([])); }, [persona]);
 
   const plantel = planteles?.find((e) => e.id === elegido);
   const personas = useMemo(() => personasDePlanteles(planteles ?? []), [planteles]);
@@ -42,6 +45,9 @@ export default function Planteles() {
                     className={`chip ${elegido === e.id ? 'activo' : ''}`} onClick={() => setElegido(e.id)}>{e.nombre}</button>
           ))}
         </div>
+      )}
+      {plantel && gestiono.includes(plantel.id) && (
+        <Link to={`/planteles/${plantel.id}/gestionar`} className="btn secundario plantel-gestionar-boton">Sumar o sacar jugadores</Link>
       )}
       {plantel && (
         <div className="card lista" style={{ marginTop: 14 }}>
