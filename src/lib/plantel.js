@@ -24,23 +24,25 @@ export function revisarPersona(p) {
 }
 
 // --- Demostración --------------------------------------------------------------
-const DEMO = {
-  'e-sabado': {
-    id: 'e-sabado', nombre: 'Senior Sábado', puedo: true, temporada: 2026,
-    jugadores: [
-      { id: 'demo', nombre: 'Seba', soy_yo: true },
-      { id: 'd2', nombre: 'Jugador Inventado', apodo: 'el Muro' },
-      { id: 'd3', nombre: 'Arquero Inventado' },
-      { id: 'd-Profe', nombre: 'Profe Inventado', cuerpo_tecnico: true },
-    ],
-    pendientes: [
-      { id: 1, accion: 'alta', persona_id: 'd9', nombre: 'Volante Inventado', nombres: 'Volante', apellido_paterno: 'Inventado',
-        apellido_materno: 'Ficticio', rut: '11111111-1', correo: 'volante@ejemplo.cl', hecho_por: 'Profe Inventado',
-        hecho_en: new Date(Date.now() - 864e5).toISOString() },
-    ],
-  },
+const sabadoDemo = {
+  id: 'e-sabado', nombre: 'Senior Sábado', puedo: true, temporada: 2026,
+  jugadores: [
+    { id: 'demo', nombre: 'Seba', soy_yo: true },
+    { id: 'd2', nombre: 'Jugador Inventado', apodo: 'el Muro' },
+    { id: 'd3', nombre: 'Arquero Inventado' },
+    { id: 'd-Profe', nombre: 'Profe Inventado', cuerpo_tecnico: true },
+  ],
+  pendientes: [
+    { id: 1, accion: 'alta', persona_id: 'd9', nombre: 'Volante Inventado', nombres: 'Volante', apellido_paterno: 'Inventado',
+      apellido_materno: 'Ficticio', rut: '11111111-1', correo: 'volante@ejemplo.cl', hecho_por: 'Profe Inventado',
+      hecho_en: new Date(Date.now() - 864e5).toISOString() },
+  ],
 };
-DEMO['e-junior'] = { ...structuredClone(DEMO['e-sabado']), id: 'e-junior', nombre: 'Junior Sábado (demo)' };
+// Un Map (no un objeto) para que el id que viene en la dirección no pueda tocar el prototipo.
+const DEMO = new Map([
+  ['e-sabado', sabadoDemo],
+  ['e-junior', { ...structuredClone(sabadoDemo), id: 'e-junior', nombre: 'Junior Sábado (demo)' }],
+]);
 let demoId = 100;
 const esperar = () => new Promise((r) => setTimeout(r, 250));
 
@@ -52,7 +54,7 @@ export function useGestionPlantel(equipo) {
   const [estado, setEstado] = useState({ cargando: true, error: '', datos: null });
   const cargar = useCallback(async () => {
     try {
-      const datos = esDemo ? structuredClone(DEMO[equipo] ?? null) : await llamar('plantel_gestion', { p_equipo: equipo });
+      const datos = esDemo ? structuredClone(DEMO.get(equipo) ?? null) : await llamar('plantel_gestion', { p_equipo: equipo });
       if (!datos) throw new Error('No encontramos ese plantel');
       setEstado({ cargando: false, error: '', datos });
     } catch (e) {
@@ -65,7 +67,7 @@ export function useGestionPlantel(equipo) {
     let r;
     if (esDemo) {
       await esperar();
-      const d = DEMO[equipo];
+      const d = DEMO.get(equipo);
       const nombre = `${p.nombres.trim()} ${p.apellido_paterno.trim()}`;
       if (d.jugadores.some((j) => j.nombre === nombre)) throw new Error(`${nombre} ya está en este plantel`);
       const id = `n${demoId++}`;
@@ -82,7 +84,7 @@ export function useGestionPlantel(equipo) {
   const sacar = async (persona) => {
     if (esDemo) {
       await esperar();
-      const d = DEMO[equipo];
+      const d = DEMO.get(equipo);
       const j = d.jugadores.find((x) => x.id === persona);
       d.jugadores = d.jugadores.filter((x) => x.id !== persona);
       const alta = d.pendientes.find((x) => x.persona_id === persona);

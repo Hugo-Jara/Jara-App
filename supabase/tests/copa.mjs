@@ -197,5 +197,17 @@ ok('Cerrada, el delegado no corrige', /cerraron/.test(r.error ?? ''), r.error);
 mi = (await anon(`select copa_mi_equipo($1) as r`, [token])).rows[0].r;
 ok('Cerrada, el delegado igual ve su equipo', mi.puede_editar === false && mi.equipo.jugadores.length === 7);
 
+
+console.log('\nRegla de Supabase (pg_safeupdate)');
+// En Supabase, un DELETE o UPDATE sin WHERE se rechaza en las llamadas de la app.
+// PGlite no trae esa extensión, así que se revisa el texto de las funciones.
+{
+  const fns = (await db.query(`select p.proname, pg_get_functiondef(p.oid) as def
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f'`)).rows;
+  const malas = fns.filter((f) => /\bdelete\s+from\s+[\w."]+\s*;/i.test(f.def)).map((f) => f.proname);
+  ok('Ninguna función hace DELETE sin WHERE', malas.length === 0, malas.join(', '));
+}
+
 console.log(`\n${pass} pruebas pasaron, ${fail} fallaron.`);
 process.exit(fail ? 1 : 0);
