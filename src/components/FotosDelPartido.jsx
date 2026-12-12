@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useEnlacesFotos, fotosDePartido } from '../lib/fotos.js';
-import { idDeCarpeta, linkCarpeta, miniatura, miniaturaOtra, fotoEnDrive } from '../lib/fotosDrive.js';
+import { idDeCarpeta, linkCarpeta, miniatura, miniaturaOtra, fotoEnDrive, videoEnDrive } from '../lib/fotosDrive.js';
 import { plural } from '../lib/texto.js';
 import { hoyIso } from '../lib/fechas.js';
 import FotosDelPlantel from './FotosDelPlantel.jsx';
@@ -15,7 +15,9 @@ const demo = (id) => {
 export const fuente = (id, ancho) => (id.startsWith('blob:') ? id : id.startsWith('demo-') ? demo(id) : miniatura(id, ancho));
 // Si la miniatura del Drive falla, se prueba la otra dirección una vez.
 export const otraVez = (id, ancho) => (e) => {
-  if (id.startsWith('demo-') || id.startsWith('blob:') || e.currentTarget.dataset.otra) return;
+  if (id.startsWith('demo-') || id.startsWith('blob:')) return;
+  // Si tampoco está la otra (un video que el Drive aún procesa), sin ícono roto.
+  if (e.currentTarget.dataset.otra) { e.currentTarget.style.visibility = 'hidden'; return; }
   e.currentTarget.dataset.otra = '1';
   e.currentTarget.src = miniaturaOtra(id, ancho);
 };
@@ -50,7 +52,12 @@ export function Visor({ fotos, indice, cambiar, cerrar, extra, acciones }) {
         {!foto.id.startsWith('demo-') && !foto.id.startsWith('blob:') && <a className="enlace" href={fotoEnDrive(foto.id)} target="_blank" rel="noreferrer">Abrir en Drive</a>}
         <button className="visor-cerrar" onClick={cerrar} aria-label="Cerrar">✕</button>
       </div>
-      <img key={foto.id} className="visor-foto" src={fuente(foto.id, 1600)} onError={otraVez(foto.id, 1600)} alt={foto.nombre ?? `Foto ${indice + 1}`} />
+      {foto.tipo === 'video'
+        ? (foto.id.startsWith('blob:')
+            ? <video key={foto.id} className="visor-foto" src={foto.id} controls playsInline />
+            : <iframe key={foto.id} className="visor-foto visor-video" src={videoEnDrive(foto.id)} title={`Video ${indice + 1}`}
+                      allow="autoplay; fullscreen" allowFullScreen />)
+        : <img key={foto.id} className="visor-foto" src={fuente(foto.id, 1600)} onError={otraVez(foto.id, 1600)} alt={foto.nombre ?? `Foto ${indice + 1}`} />}
       {acciones && <div className="visor-acciones">{acciones(foto)}</div>}
       <div className="visor-flechas">
         <button className="btn secundario chico" disabled={indice === 0} onClick={() => cambiar(indice - 1)}>‹ Anterior</button>
@@ -69,8 +76,12 @@ export function Grilla({ fotos, abrir }) {
     <>
       <div className="fotos-grilla">
         {visibles.map((f, i) => (
-          <button key={f.id} className="fotos-miniatura" onClick={() => abrir(i)} aria-label={`Ver foto ${i + 1}`}>
-            <img src={fuente(f.id, 400)} onError={otraVez(f.id, 400)} alt="" loading="lazy" />
+          <button key={f.id} className={`fotos-miniatura${f.tipo === 'video' ? ' es-video' : ''}`} onClick={() => abrir(i)}
+                  aria-label={`Ver ${f.tipo === 'video' ? 'video' : 'foto'} ${i + 1}`}>
+            {(f.tipo !== 'video' || f.mini || !f.id.startsWith('blob:')) && (
+              <img src={f.mini ?? fuente(f.id, 400)} onError={f.mini ? undefined : otraVez(f.id, 400)} alt="" loading="lazy" />
+            )}
+            {f.tipo === 'video' && <span className="fotos-play" aria-hidden="true">▶</span>}
           </button>
         ))}
       </div>
