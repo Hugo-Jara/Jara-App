@@ -4,6 +4,15 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 
 ---
 
+## 2026-12-12 · Videos en los partidos, y suben jugadores de cualquier plantel
+
+- Pedido del club: en **Del plantel** de cada partido ahora también se suben **videos**, y puede subir cualquier jugador o cuerpo técnico del club (de cualquier plantel), no solo el del partido. Quien no está en ningún plantel y las cuentas de prueba no suben. Borrar sigue igual (quien lo subió, el capitán del plantel del partido o un administrador).
+- Los videos no pasan por Supabase (egress): el mini programa de Apps Script del club abre una subida reanudable en el Drive y el teléfono le manda el video en trozos de 5 MB (si se corta la señal, pregunta hasta dónde llegó y sigue). Al terminar devuelve el id con la firma `video:<archivo>:<partido>:<persona>`. Se ven con el reproductor del Drive.
+- Topes por persona y partido: 60 fotos y 10 videos, de hasta 300 MB cada uno.
+- Migración `0074_videos_y_fotos_de_todo_el_club.sql`: columna `tipo` en `fotos_plantel`, `fotos_plantel_tope_videos`, y nuevas versiones de `fotos_plantel_puedo_subir`, `fotos_plantel_permiso`, `fotos_plantel_guardar` (con `p_tipo`), `fotos_plantel_de_partido` y el aviso push. El mini programa (`scripts/apps-script/fotos-del-plantel.gs`) suma las acciones `video`, `trozo` y `estado`: hay que actualizarlo y publicar una versión nueva de la misma implementación.
+
+**Comprobado:** `npm run test:db` completo (`supabase/tests/fotos_plantel.mjs` con 71 pruebas, incluye el mini programa con un Drive reanudable de mentira) y `npm run build`. En iPhone 13 y Pixel 7 emulados (modo demostración, `tests/fotos-plantel-e2e.mjs`): subir 2 fotos y 1 video con porcentaje, miniatura con ▶, reproductor, borrar, sin desborde ni errores.
+
 ## 2026-12-09 · El cuerpo técnico y el capitán suman y sacan jugadores
 
 - Pedido del club: los planteles dependían de que el tesorero actualizara la planilla común e importara. Ahora en Planteles aparece **Sumar o sacar jugadores** (`/planteles/:id/gestionar`) para el capitán, el cuerpo técnico de ese plantel, su tesorero y los administradores (las cuentas de prueba no).

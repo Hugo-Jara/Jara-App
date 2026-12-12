@@ -48,7 +48,7 @@ export async function prepararFoto(archivo) {
 }
 
 // El primer cuadro del video como miniatura. Si el teléfono no deja, sin miniatura.
-function cuadroDeVideo(archivo) {
+export function cuadroDeVideo(archivo) {
   return new Promise((ok) => {
     const url = URL.createObjectURL(archivo);
     const v = document.createElement('video');
@@ -74,7 +74,7 @@ const extension = (archivo) => {
   if (archivo.type === 'video/3gpp' || ext === '3gp') return '3gp';
   return 'mp4';
 };
-const tipoVideo = (archivo) => {
+export const tipoVideo = (archivo) => {
   const ext = extension(archivo);
   return { mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp' }[ext] ?? 'video/mp4';
 };
