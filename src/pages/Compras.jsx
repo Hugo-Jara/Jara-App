@@ -60,7 +60,7 @@ function Topico({ t, datos, acciones, hacienda, alVolver }) {
       </p>
 
       {pidiendo
-        ? <Formulario conNombre={false} enviarTexto="Enviar solicitud" onCancelar={() => setPidiendo(false)}
+        ? <Formulario conNombre={false} conCuenta enviarTexto="Enviar solicitud" onCancelar={() => setPidiendo(false)}
                       onGuardar={async (d) => { await acciones.agregar(t, d); setPidiendo(false); }} />
         : <button className="btn" onClick={() => setPidiendo(true)}>Pedir una compra</button>}
 
@@ -81,7 +81,8 @@ function Topico({ t, datos, acciones, hacienda, alVolver }) {
           <ul className="card lista items">
             {items.map((i) => (
               <Item key={i.id} item={i} hacienda={hacienda} propia={i.esMia} conNombre={false}
-                    puedoVerComprobantes={datos.puedoVerComprobantes} acciones={acciones} />
+                    puedoVerComprobantes={datos.puedoVerComprobantes} acciones={acciones}
+                    conCuenta editaCuentas={hacienda && !datos.haciendaSoloMirar} />
             ))}
           </ul>
         )}

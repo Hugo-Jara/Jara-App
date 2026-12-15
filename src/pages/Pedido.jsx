@@ -3,8 +3,12 @@ import { useLocation } from 'react-router-dom';
 import { usePedido, totales, pesos, ESTADOS, enlaceComprobante, MONTO_MAXIMO } from '../lib/pedido.js';
 import { esDemo, SIN_CONEXION } from '../lib/supabase.js';
 import { ESCUDO, BASE } from '../lib/base.js';
+import { cuentaEditable, revisarCuenta } from '../lib/cuentaBanco.js';
+import { CamposCuenta, EditarCuenta, VerCuenta } from '../components/DatosTransferencia.jsx';
 
 const esLink = (texto) => /^https?:\/\//i.test(texto.trim());
+// El comentario de quien pide (0075): breve, como el de una transferencia.
+const NOTA_MAXIMA = 200;
 
 function recordarNombre(nombre) {
   try { localStorage.setItem('pedido-nombre', nombre); } catch { /* sin almacenamiento, no pasa nada */ }
@@ -63,13 +67,16 @@ function BotonArchivo({ className, disabled, onArchivo, children }) {
 }
 
 // Sirve para agregar una compra y para corregir una devuelta (`inicial`).
-export function Formulario({ inicial, onGuardar, onCancelar, conNombre = true, enviarTexto, ocultarCancelar = false }) {
+// `conCuenta`: pide también los datos para transferir (Compras de la app y el
+// link público de un tópico; los links viejos por lista no los guardan).
+export function Formulario({ inicial, onGuardar, onCancelar, conNombre = true, enviarTexto, ocultarCancelar = false, conCuenta = false }) {
   const [d, setD] = useState({
     quien: inicial?.quien ?? nombreRecordado(), que: inicial?.que ?? '',
-    monto: inicial?.monto ?? '', referencia: inicial?.referencia ?? '',
+    monto: inicial?.monto ?? '', referencia: inicial?.referencia ?? '', nota: inicial?.nota ?? '',
   });
   const [cotizacion, setCotizacion] = useState(null);
   const [refArchivo, setRefArchivo] = useState(null);
+  const [cuenta, setCuenta] = useState(() => cuentaEditable(inicial?.cuenta));
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const set = (campo) => (e) => setD({ ...d, [campo]: e.target.value });
@@ -80,12 +87,15 @@ export function Formulario({ inicial, onGuardar, onCancelar, conNombre = true, e
     if (!monto) return setError('Escribe el monto en pesos, solo números.');
     if (monto > MONTO_MAXIMO) return setError(`El monto máximo es ${pesos(MONTO_MAXIMO)}. Si necesitas más, habla con Hacienda.`);
     if (!cotizacion && !inicial?.cotizacion) return setError('Falta adjuntar la cotización: foto, PDF o pantallazo.');
+    const revisada = conCuenta ? revisarCuenta(cuenta) : { cuenta: null };
+    if (revisada.error) return setError(revisada.error);
     setError(''); setGuardando(true);
     try {
       if (conNombre) recordarNombre(d.quien.trim());
       await onGuardar({
         quien: d.quien.trim(), que: d.que.trim(), monto, referencia: d.referencia.trim(),
         cotizacionArchivo: cotizacion, referenciaArchivo: refArchivo,
+        ...(conCuenta ? { cuenta: revisada.cuenta, nota: d.nota.trim().replace(/\s+/g, ' ') } : {}),
       });
     } catch (err) {
       setError(err.message);
@@ -124,6 +134,16 @@ export function Formulario({ inicial, onGuardar, onCancelar, conNombre = true, e
         <input id="ref-archivo" type="file" accept="image/*,application/pdf"
                onChange={(e) => { setRefArchivo(e.target.files[0] || null); setError(''); }} />
       </fieldset>
+
+      {conCuenta && <CamposCuenta valor={cuenta} onCambio={(v) => { setCuenta(v); setError(''); }} prefijo={`cta-f${inicial?.id ?? 'n'}`} sinCuenta={conNombre} />}
+      {conCuenta && (
+        <>
+          <label htmlFor={`nota-${inicial?.id ?? 'n'}`}>Comentario para Hacienda (opcional)</label>
+          <textarea id={`nota-${inicial?.id ?? 'n'}`} className="nota-campo" rows={2} maxLength={NOTA_MAXIMA} value={d.nota} onChange={set('nota')}
+                    placeholder="Ej.: pagar antes del viernes, el proveedor entrega el sábado" />
+          <p className="ayuda nota-cuenta">{d.nota.length}/{NOTA_MAXIMA}</p>
+        </>
+      )}
 
       {error && <p className="error" role="alert">{error}</p>}
       <div className="botones">
@@ -175,9 +195,12 @@ function Edicion({ item, onGuardar, onCancelar }) {
 
 // `propia`: quien mira pidió esta compra y puede corregirla o subir la boleta.
 // Con el link es todo el que no es Hacienda; en la app, quien la pidió con su cuenta.
-export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = !hacienda, detalle, conNombre = true }) {
+// `conCuenta`: muestra los datos para transferir (solo en Compras de la app);
+// `editaCuentas`: Hacienda de verdad, que los puede cambiar siempre.
+export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = !hacienda, detalle, conNombre = true,
+                       conCuenta = false, editaCuentas = false }) {
   const [comentario, setComentario] = useState('');
-  const [modo, setModo] = useState(null); // 'devolver' | 'corregir' | 'editar' | 'eliminar'
+  const [modo, setModo] = useState(null); // 'devolver' | 'corregir' | 'editar' | 'eliminar' | 'cuenta'
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -190,7 +213,7 @@ export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = 
   if (modo === 'corregir') {
     return (
       <li className="item">
-        <Formulario inicial={item} conNombre={conNombre} onCancelar={() => setModo(null)}
+        <Formulario inicial={item} conNombre={conNombre} conCuenta={conCuenta} onCancelar={() => setModo(null)}
                     onGuardar={async (d) => { await acciones.corregir(item, d); setModo(null); }} />
       </li>
     );
@@ -204,6 +227,9 @@ export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = 
     );
   }
   const conPlata = ['entregado', 'respaldado'].includes(item.estado);
+  // Quien pidió la compra cambia la cuenta hasta que le entregan la plata; Hacienda, siempre.
+  const cambiaCuenta = conCuenta && (editaCuentas || (propia && ['pendiente', 'devuelto', 'aprobado'].includes(item.estado)));
+  const textoCuenta = item.cuenta ? 'Cambiar datos para transferir' : 'Agregar datos para transferir';
   return (
     <li className="item">
       <div className="item-cabeza">
@@ -213,6 +239,7 @@ export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = 
       <div className="item-meta">
         {item.quien} · <span className={`estado ${item.estado}`}>{ESTADOS[item.estado]}</span>{detalle ? ` · ${detalle}` : ''}
       </div>
+      {conCuenta && item.nota && <p className="item-nota">“{item.nota}”</p>}
       {item.comentario && item.estado === 'devuelto' && <p className="item-comentario">{item.comentario}</p>}
       <div className="item-links">
         <Adjunto archivo={item.cotizacion} texto="Ver cotización" />
@@ -227,7 +254,22 @@ export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = 
             ? <Adjunto archivo={item.comprobante} texto="Ver comprobante" />
             : item.conComprobante && <span className="tenue">Transferencia con comprobante</span>}
         <Adjunto archivo={item.boleta} texto="Ver boleta" />
+        {conCuenta && !item.cuenta && item.conCuenta && <span className="tenue">Con datos para transferir</span>}
+        {conCuenta && hacienda && !item.conCuenta && ['pendiente', 'aprobado'].includes(item.estado) && (
+          <span className="tenue">Sin datos para transferir</span>
+        )}
       </div>
+
+      {conCuenta && item.cuenta && modo !== 'cuenta' && <VerCuenta cuenta={item.cuenta} />}
+      {modo === 'cuenta' && (
+        <EditarCuenta itemId={item.id} cuenta={item.cuenta} onCancelar={() => setModo(null)}
+                      onGuardar={async (c) => { await acciones.guardarCuenta(item.id, c); setModo(null); }} />
+      )}
+      {cambiaCuenta && !editaCuentas && !modo && item.estado !== 'devuelto' && (
+        <div className="item-links">
+          <button type="button" className="enlace" onClick={() => setModo('cuenta')}>{textoCuenta}</button>
+        </div>
+      )}
 
       {hacienda && ['pendiente', 'aprobado'].includes(item.estado) && !modo && (
         <div className="botones chicos">
@@ -272,6 +314,9 @@ export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = 
                           onArchivo={(f) => hacer(() => acciones.subirComprobante(item.id, f))}>
               {ocupado ? 'Subiendo…' : 'Cambiar comprobante'}
             </BotonArchivo>
+          )}
+          {cambiaCuenta && editaCuentas && (
+            <button type="button" className="enlace" disabled={ocupado} onClick={() => setModo('cuenta')}>{textoCuenta}</button>
           )}
           <button type="button" className="enlace" disabled={ocupado} onClick={() => setModo('editar')}>Editar</button>
           <button type="button" className="enlace" disabled={ocupado} onClick={() => setModo('eliminar')}>Eliminar</button>

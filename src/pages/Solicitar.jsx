@@ -50,7 +50,7 @@ export default function Solicitar() {
       ) : (
         <>
           <p className="subtitulo">Cuéntanos qué necesitas comprar. Hacienda la revisa y te avisa.</p>
-          <Formulario enviarTexto="Enviar solicitud" ocultarCancelar
+          <Formulario enviarTexto="Enviar solicitud" ocultarCancelar conCuenta
                       onGuardar={async (d) => { await enviar(d); setEnviada(true); }} />
         </>
       )}
