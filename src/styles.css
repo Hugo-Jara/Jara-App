@@ -1130,3 +1130,18 @@ label.tes-imp-check { display: flex; align-items: center; gap: 10px; margin: 0; 
 .plantel-copiar { margin-top: 10px; font-size: 13.5px; }
 .plantel-gestion-fila .btn.chico { min-height: 36px; padding: 7px 14px; }
 .plantel-gestion-fila .error { text-align: left; margin-top: 6px; }
+
+/* Datos para transferir de una compra (0075) */
+.cuenta { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 4px; background: var(--bg-card); }
+.cuenta-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.cuenta-titulo { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); }
+.cuenta-cabeza .btn.chico { min-height: 36px; padding: 7px 14px; font-size: 13.5px; }
+.cuenta-filas { margin: 0; }
+.cuenta-fila { padding: 7px 0; border-top: 1px solid var(--border); }
+.cuenta-fila dt { font-size: 11.5px; color: var(--text-dim); }
+.cuenta-fila dd { margin: 2px 0 0; display: flex; align-items: center; gap: 10px; }
+.cuenta-valor { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; user-select: all; }
+.cuenta-copiar { flex: none; min-width: 74px; min-height: 34px; padding: 5px 10px; border-radius: 100px; border: 1px solid var(--border); background: none; color: var(--gold); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cuenta-editar .bloque { margin: 12px 0 0; }
+.cuenta-editar .botones.chicos { align-items: center; }
+.cuenta-abrir { margin-top: 10px; }
