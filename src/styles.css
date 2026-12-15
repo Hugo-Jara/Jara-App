@@ -734,6 +734,9 @@ input.fecha-clara::-webkit-calendar-picker-indicator { filter: invert(1) brightn
 .fotos-grilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; border-radius: 10px; overflow: hidden; }
 .fotos-miniatura { padding: 0; border: 0; background: var(--bg-card-alt); aspect-ratio: 1; cursor: pointer; overflow: hidden; }
 .fotos-miniatura img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fotos-miniatura.es-video { position: relative; background: #111; }
+.fotos-play { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border-radius: 100px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 16px; line-height: 40px; text-align: center; padding-left: 3px; box-sizing: border-box; pointer-events: none; }
+.visor-video { border: 0; background: #000; }
 .visor { position: fixed; inset: 0; z-index: 1000; background: #000; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
 .visor-barra { display: flex; align-items: center; gap: 14px; color: var(--text-dim); font-size: 14px; min-height: 44px; }
 .visor-barra span { flex: 1; }

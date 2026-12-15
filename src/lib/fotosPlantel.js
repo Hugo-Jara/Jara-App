@@ -1,19 +1,24 @@
-// Fotos del plantel en cada partido (migración 0071): las suben los jugadores
-// y el cuerpo técnico. No pasan por Supabase: el teléfono achica la foto y la
-// manda al mini programa de Apps Script del club, que la guarda en el Drive
-// del club (unidad "Fotos y Videos"). La base solo anota qué foto es de qué
-// partido, con un ticket firmado (ver la migración).
+// Fotos y videos del plantel en cada partido (migraciones 0071 y 0074): los
+// suben los jugadores de cualquier plantel y el cuerpo técnico. No pasan por
+// Supabase: el teléfono achica la foto y la manda al mini programa de Apps
+// Script del club, que la guarda en el Drive del club (unidad "Fotos y
+// Videos"). Los videos van tal cual, en trozos de 5 MB (subida reanudable del
+// Drive). La base solo anota qué archivo es de qué partido, con un ticket
+// firmado (ver las migraciones).
 //
 // Se muestran desde el Drive, igual que las fotos de la liga.
 import { useCallback, useEffect, useState } from 'react';
 import { esDemo, llamar } from './supabase.js';
-import { aJpeg, esFoto } from './fiesta.js';
+import { aJpeg, esFoto, esVideo, megas, tipoVideo, cuadroDeVideo } from './fiesta.js';
 
 const LADO = 2048; // unos 300-900 KB por foto
 export const TOPE = 60; // igual que fotos_plantel_tope() en la base
+export const TOPE_VIDEOS = 10; // igual que fotos_plantel_tope_videos() en la base
+export const MAX_VIDEO = 300 * 1024 * 1024; // igual que MAX_VIDEO en el mini programa
+const TROZO = 5 * 1024 * 1024; // igual que TROZO en el mini programa
 
 const filaAFoto = (f) => ({
-  id: f.id, archivoId: f.archivo_id, ancho: f.ancho, alto: f.alto, creadoEn: f.creado_en,
+  id: f.id, archivoId: f.archivo_id, tipo: f.tipo === 'video' ? 'video' : 'foto', ancho: f.ancho, alto: f.alto, creadoEn: f.creado_en,
   personaId: f.persona_id, nombre: f.nombre, puedoBorrar: !!f.puedo_borrar,
 });
 
@@ -58,22 +63,51 @@ export async function leerFotosPlantel(partidoId) {
   return { puedoSubir: !!r.puedo_subir, fotos: (r.fotos ?? []).map(filaAFoto) };
 }
 
-// Revisa la lista antes de subir: solo fotos.
+// Revisa la lista antes de subir: fotos y videos de hasta 300 MB.
 export function revisarFotos(archivos) {
   const ok = [], fuera = [];
   for (const a of archivos) {
-    if (esFoto(a)) ok.push(a);
-    else fuera.push({ nombre: a.name, motivo: 'no es una foto (los videos no se suben acá)' });
+    if (esVideo(a)) {
+      if (a.size > MAX_VIDEO) fuera.push({ nombre: a.name, motivo: `pesa ${megas(a.size)} y el máximo es ${megas(MAX_VIDEO)} (recórtalo y súbelo de nuevo)` });
+      else ok.push(a);
+    } else if (esFoto(a)) ok.push(a);
+    else fuera.push({ nombre: a.name, motivo: 'no es foto ni video' });
   }
   return { ok, fuera };
 }
 
-// Sube varias, de a una, y va avisando. Devuelve las que fallaron.
+// Un video, en trozos, al Drive. avance(fraccion) entre 0 y 1.
+async function subirVideo(permiso, archivo, avance) {
+  const tipo = tipoVideo(archivo);
+  const inicio = await alDrive(permiso.url, { accion: 'video', ticket: permiso.ticket, tamano: archivo.size, tipo });
+  const trozo = inicio.trozo || TROZO;
+  let desde = 0, fallas = 0;
+  for (;;) {
+    avance?.(desde / archivo.size);
+    let d;
+    try {
+      const parte = archivo.slice(desde, Math.min(desde + trozo, archivo.size));
+      d = await alDrive(permiso.url, { accion: 'trozo', sesion: inicio.sesion, desde, trozo: await aBase64(parte) });
+    } catch (x) {
+      if (/venció|formato|pesa/.test(x.message) || ++fallas > 4) throw x;
+      // Se cortó: pregunta hasta dónde llegó y sigue desde ahí.
+      await new Promise((r) => setTimeout(r, 1500 * fallas));
+      d = await alDrive(permiso.url, { accion: 'estado', sesion: inicio.sesion }).catch(() => ({ siguiente: desde }));
+    }
+    if (d.archivo) return d;
+    if (d.siguiente > desde) fallas = 0;
+    desde = d.siguiente;
+  }
+}
+
+// Sube varias, de a una, y va avisando: avance(i, total, fraccion del video).
+// Devuelve las que fallaron.
 export async function subirFotosPlantel(partidoId, persona, archivos, avance) {
   const fallados = [];
   let permiso = null, pedido = 0;
   const pedirPermiso = async () => {
-    permiso = esDemo ? { url: 'demo', ticket: 'demo', quedan: TOPE - demoFotos(partidoId).filter((f) => f.personaId === persona.id).length }
+    const mias = (tipo) => demoFotos(partidoId).filter((f) => f.personaId === persona.id && f.tipo === tipo).length;
+    permiso = esDemo ? { url: 'demo', ticket: 'demo', quedan: TOPE - mias('foto'), quedan_videos: TOPE_VIDEOS - mias('video') }
                      : await llamar('fotos_plantel_permiso', { p_partido: partidoId });
     pedido = Date.now();
   };
@@ -82,22 +116,40 @@ export async function subirFotosPlantel(partidoId, persona, archivos, avance) {
     try {
       // El ticket vale 2 horas: se pide de nuevo cada hora por si acaso.
       if (!permiso || Date.now() - pedido > 60 * 60 * 1000) await pedirPermiso();
+      if (esVideo(archivos[i])) {
+        if (!esDemo && (permiso.quedan_videos ?? TOPE_VIDEOS) <= 0) throw new Error(`ya subiste ${TOPE_VIDEOS} videos de este partido, que es el máximo`);
+        if (esDemo) {
+          if (permiso.quedan_videos-- <= 0) throw new Error(`ya subiste ${TOPE_VIDEOS} videos de este partido, que es el máximo`);
+          const mini = await cuadroDeVideo(archivos[i]);
+          for (let k = 1; k <= 4; k++) { await new Promise((r) => setTimeout(r, 250)); avance?.(i, archivos.length, k / 4); }
+          const url = URL.createObjectURL(archivos[i]);
+          DEMO.set(partidoId, [...demoFotos(partidoId), { id: url, archivoId: url, tipo: 'video', mini: mini ? URL.createObjectURL(mini) : null,
+            creadoEn: new Date().toISOString(), personaId: persona.id, nombre: persona.nombre, puedoBorrar: true }]);
+          continue;
+        }
+        const d = await subirVideo(permiso, archivos[i], (f) => avance?.(i, archivos.length, f));
+        await llamar('fotos_plantel_guardar', { p_partido: partidoId, p_archivo: d.archivo, p_firma: d.firma, p_tipo: 'video' });
+        permiso.quedan_videos--;
+        continue;
+      }
+      if (!esDemo && permiso.quedan <= 0) throw new Error(`ya subiste ${TOPE} fotos de este partido, que es el máximo`);
       const { blob, ancho, alto } = await preparar(archivos[i]);
       if (esDemo) {
         if (permiso.quedan-- <= 0) throw new Error(`ya subiste ${TOPE} fotos de este partido, que es el máximo`);
         await new Promise((r) => setTimeout(r, 400));
         const url = URL.createObjectURL(blob);
-        DEMO.set(partidoId, [...demoFotos(partidoId), { id: url, archivoId: url, ancho, alto, creadoEn: new Date().toISOString(),
+        DEMO.set(partidoId, [...demoFotos(partidoId), { id: url, archivoId: url, tipo: 'foto', ancho, alto, creadoEn: new Date().toISOString(),
           personaId: persona.id, nombre: persona.nombre, puedoBorrar: true }]);
         continue;
       }
       const d = await alDrive(permiso.url, { accion: 'subir', ticket: permiso.ticket, foto: await aBase64(blob) });
       await llamar('fotos_plantel_guardar', { p_partido: partidoId, p_archivo: d.archivo, p_firma: d.firma, p_ancho: ancho, p_alto: alto });
+      permiso.quedan--;
     } catch (x) {
       const motivo = String(x.message || 'no se pudo subir').replace(/^./, (c) => c.toLowerCase());
       fallados.push({ nombre: archivos[i].name, motivo });
-      // Sin permiso, sin Drive conectado o en el tope: no tiene sentido seguir.
-      if (/máximo|solo suben|conectado|nómina|desde el día/i.test(motivo)) {
+      // Sin permiso, sin Drive conectado o en el tope de todo: no tiene sentido seguir.
+      if (/máximo de fotos y videos|solo suben|conectado|nómina|desde el día/i.test(motivo)) {
         archivos.slice(i + 1).forEach((a) => fallados.push({ nombre: a.name, motivo }));
         break;
       }

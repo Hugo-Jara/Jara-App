@@ -16,6 +16,8 @@ export const linkCarpeta = (id) => `https://drive.google.com/drive/folders/${id}
 export const miniatura = (id, ancho = 600) => `https://drive.google.com/thumbnail?id=${id}&sz=w${ancho}`;
 export const miniaturaOtra = (id, ancho = 600) => `https://lh3.googleusercontent.com/d/${id}=w${ancho}`;
 export const fotoEnDrive = (id) => `https://drive.google.com/file/d/${id}/view`;
+// Reproductor del Drive para los videos del plantel (0074): no gasta Supabase.
+export const videoEnDrive = (id) => `https://drive.google.com/file/d/${id}/preview`;
 
 // Saca el id de un link del Drive. Sirve el link normal, el del celular
 // (/drive/mobile/folders/A/B/C: el último es la carpeta) y el id solo.
