@@ -1145,3 +1145,6 @@ label.tes-imp-check { display: flex; align-items: center; gap: 10px; margin: 0; 
 .cuenta-editar .bloque { margin: 12px 0 0; }
 .cuenta-editar .botones.chicos { align-items: center; }
 .cuenta-abrir { margin-top: 10px; }
+.nota-campo { resize: vertical; min-height: 64px; line-height: 1.4; }
+.ayuda.nota-cuenta { text-align: right; font-size: 12px; margin-top: 4px; }
+.item-nota { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--gold); font-size: 13.5px; color: var(--text); background: var(--bg-card); border-radius: 0 10px 10px 0; overflow-wrap: anywhere; }

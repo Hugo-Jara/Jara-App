@@ -17,6 +17,10 @@
 --   - Los cambia quien pidió la compra mientras no le hayan entregado la plata
 --     (por revisar, devuelta o aprobada), o Hacienda en cualquier momento.
 --     Cada cambio queda en el historial de la compra, sin los datos.
+--
+-- Además, un comentario breve de quien pide (hasta 200 caracteres), al final
+-- del formulario, como el comentario de una transferencia. Lo ve todo el que ve
+-- la compra. Se cambia al corregir una compra devuelta.
 
 create table if not exists public.compra_cuentas (
   item_id         uuid primary key references public.pedido_items(id) on delete cascade,
@@ -31,6 +35,19 @@ create table if not exists public.compra_cuentas (
 );
 alter table public.compra_cuentas enable row level security;
 revoke all on public.compra_cuentas from public, anon, authenticated;
+
+alter table public.pedido_items add column if not exists nota text check (nota is null or length(nota) <= 200);
+
+-- El comentario de quien pide, sin espacios de más; null si viene vacío.
+create or replace function public.compra_nota_limpia(p_nota text)
+returns text language plpgsql immutable set search_path = public as $$
+declare
+  v text := nullif(btrim(regexp_replace(coalesce(p_nota, ''), '\s+', ' ', 'g')), '');
+begin
+  if length(v) > 200 then raise exception 'El comentario puede tener hasta 200 caracteres'; end if;
+  return v;
+end;
+$$;
 
 -- Revisa y ordena los datos que llegan de la app. Devuelve null si no vino
 -- nada (todos los campos vacíos).
@@ -133,7 +150,7 @@ create or replace function public.compra_agregar(
   p_topico text, p_que text, p_monto integer,
   p_cotizacion_ruta text, p_cotizacion_nombre text,
   p_referencia text default null, p_referencia_ruta text default null, p_referencia_nombre text default null,
-  p_cuenta jsonb default null)
+  p_cuenta jsonb default null, p_nota text default null)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v public.pedidos;
@@ -147,9 +164,10 @@ begin
   if v.id is null then raise exception 'Ese tópico no recibe solicitudes'; end if;
   -- Se revisan antes de crear la compra, para no dejarla a medias.
   perform public.compra_cuenta_limpia(p_cuenta);
+  perform public.compra_nota_limpia(p_nota);
   v_id := public.pedido_agregar(v.token_hacienda, (select nombre from public.personas where id = v_yo), p_que, p_monto,
                                 p_cotizacion_ruta, p_cotizacion_nombre, p_referencia, p_referencia_ruta, p_referencia_nombre);
-  update public.pedido_items set persona_id = v_yo where id = v_id;
+  update public.pedido_items set persona_id = v_yo, nota = public.compra_nota_limpia(p_nota) where id = v_id;
   perform public.compra_firmar(v_id);
   if public.compra_cuenta_limpia(p_cuenta) is not null then
     perform public.compra_cuenta_poner(v_id, p_cuenta, 'solicitante', v_yo);
@@ -165,24 +183,52 @@ create or replace function public.topico_enviar(
   p_token text, p_quien text, p_que text, p_monto integer,
   p_cotizacion_ruta text, p_cotizacion_nombre text,
   p_referencia text default null, p_referencia_ruta text default null, p_referencia_nombre text default null,
-  p_cuenta jsonb default null)
+  p_cuenta jsonb default null, p_nota text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare
   v public.pedidos := public.topico_abierto(p_token);
   v_id uuid;
 begin
   perform public.compra_cuenta_limpia(p_cuenta);
+  perform public.compra_nota_limpia(p_nota);
   v_id := public.pedido_agregar(v.token_hacienda, p_quien, p_que, p_monto,
                                 p_cotizacion_ruta, p_cotizacion_nombre, p_referencia, p_referencia_ruta, p_referencia_nombre);
+  update public.pedido_items set nota = public.compra_nota_limpia(p_nota) where id = v_id;
   if public.compra_cuenta_limpia(p_cuenta) is not null then
     perform public.compra_cuenta_poner(v_id, p_cuenta, 'solicitante', null);
   end if;
 end;
 $$;
 
+-- Igual que en 0020, con el comentario: null lo deja como estaba y '' lo borra.
+drop function if exists public.compra_corregir(uuid, text, integer, text, text, text, text, text);
+create or replace function public.compra_corregir(
+  p_item uuid, p_que text, p_monto integer,
+  p_cotizacion_ruta text, p_cotizacion_nombre text,
+  p_referencia text default null, p_referencia_ruta text default null, p_referencia_nombre text default null,
+  p_nota text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  c record;
+begin
+  select * into c from public.compra_buscar(p_item);
+  if not (coalesce((c.i).persona_id = public.mi_persona_id(), false) or public.puedo_aprobar_compras()) then
+    raise exception 'Solo quien pidió la compra o Hacienda puede corregirla';
+  end if;
+  perform public.compra_nota_limpia(p_nota);
+  perform public.pedido_corregir((c.v).token_hacienda, p_item, (c.i).quien, p_que, p_monto,
+                                 p_cotizacion_ruta, p_cotizacion_nombre, p_referencia, p_referencia_ruta, p_referencia_nombre);
+  if p_nota is not null then
+    update public.pedido_items set nota = public.compra_nota_limpia(p_nota) where id = p_item;
+  end if;
+  perform public.compra_firmar(p_item);
+end;
+$$;
+
 -- Igual que en 0067, más:
 --   'con_cuenta': si la compra tiene datos para transferir (lo ven todos los que ven la compra).
 --   'cuenta': los datos, solo para quien pidió la compra o Hacienda (sin cuentas de prueba).
+--   'nota': el comentario de quien pidió.
 create or replace function public.compras_ver()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
@@ -211,7 +257,7 @@ begin
                'quien', i.quien, 'que', i.que, 'monto', i.monto,
                'es_mia', coalesce(i.persona_id = v_yo, false),
                'cotizacion_ruta', i.cotizacion_ruta, 'cotizacion_nombre', i.cotizacion_nombre,
-               'referencia', i.referencia,
+               'referencia', i.referencia, 'nota', i.nota,
                'referencia_ruta', i.referencia_ruta, 'referencia_nombre', i.referencia_nombre,
                'estado', i.estado, 'comentario', i.comentario,
                'boleta_ruta', i.boleta_ruta, 'boleta_nombre', i.boleta_nombre,
@@ -228,11 +274,14 @@ end;
 $$;
 
 revoke execute on function public.compra_cuenta_limpia(jsonb) from public, anon, authenticated;
+revoke execute on function public.compra_nota_limpia(text) from public, anon, authenticated;
 revoke execute on function public.compra_cuenta_poner(uuid, jsonb, text, uuid) from public, anon, authenticated;
 revoke execute on function public.compra_cuenta_de(uuid) from public, anon, authenticated;
 revoke execute on function public.compra_cuenta_guardar(uuid, jsonb) from public, anon;
 grant execute on function public.compra_cuenta_guardar(uuid, jsonb) to authenticated;
-revoke execute on function public.compra_agregar(text, text, integer, text, text, text, text, text, jsonb) from public, anon;
-grant execute on function public.compra_agregar(text, text, integer, text, text, text, text, text, jsonb) to authenticated;
-revoke execute on function public.topico_enviar(text, text, text, integer, text, text, text, text, text, jsonb) from public;
-grant execute on function public.topico_enviar(text, text, text, integer, text, text, text, text, text, jsonb) to anon, authenticated;
+revoke execute on function public.compra_agregar(text, text, integer, text, text, text, text, text, jsonb, text) from public, anon;
+grant execute on function public.compra_agregar(text, text, integer, text, text, text, text, text, jsonb, text) to authenticated;
+revoke execute on function public.compra_corregir(uuid, text, integer, text, text, text, text, text, text) from public, anon;
+grant execute on function public.compra_corregir(uuid, text, integer, text, text, text, text, text, text) to authenticated;
+revoke execute on function public.topico_enviar(text, text, text, integer, text, text, text, text, text, jsonb, text) from public;
+grant execute on function public.topico_enviar(text, text, text, integer, text, text, text, text, text, jsonb, text) to anon, authenticated;

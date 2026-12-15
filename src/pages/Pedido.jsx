@@ -7,6 +7,8 @@ import { cuentaEditable, revisarCuenta } from '../lib/cuentaBanco.js';
 import { CamposCuenta, EditarCuenta, VerCuenta } from '../components/DatosTransferencia.jsx';
 
 const esLink = (texto) => /^https?:\/\//i.test(texto.trim());
+// El comentario de quien pide (0075): breve, como el de una transferencia.
+const NOTA_MAXIMA = 200;
 
 function recordarNombre(nombre) {
   try { localStorage.setItem('pedido-nombre', nombre); } catch { /* sin almacenamiento, no pasa nada */ }
@@ -70,7 +72,7 @@ function BotonArchivo({ className, disabled, onArchivo, children }) {
 export function Formulario({ inicial, onGuardar, onCancelar, conNombre = true, enviarTexto, ocultarCancelar = false, conCuenta = false }) {
   const [d, setD] = useState({
     quien: inicial?.quien ?? nombreRecordado(), que: inicial?.que ?? '',
-    monto: inicial?.monto ?? '', referencia: inicial?.referencia ?? '',
+    monto: inicial?.monto ?? '', referencia: inicial?.referencia ?? '', nota: inicial?.nota ?? '',
   });
   const [cotizacion, setCotizacion] = useState(null);
   const [refArchivo, setRefArchivo] = useState(null);
@@ -93,7 +95,7 @@ export function Formulario({ inicial, onGuardar, onCancelar, conNombre = true, e
       await onGuardar({
         quien: d.quien.trim(), que: d.que.trim(), monto, referencia: d.referencia.trim(),
         cotizacionArchivo: cotizacion, referenciaArchivo: refArchivo,
-        ...(conCuenta ? { cuenta: revisada.cuenta } : {}),
+        ...(conCuenta ? { cuenta: revisada.cuenta, nota: d.nota.trim().replace(/\s+/g, ' ') } : {}),
       });
     } catch (err) {
       setError(err.message);
@@ -134,6 +136,14 @@ export function Formulario({ inicial, onGuardar, onCancelar, conNombre = true, e
       </fieldset>
 
       {conCuenta && <CamposCuenta valor={cuenta} onCambio={(v) => { setCuenta(v); setError(''); }} prefijo={`cta-f${inicial?.id ?? 'n'}`} sinCuenta={conNombre} />}
+      {conCuenta && (
+        <>
+          <label htmlFor={`nota-${inicial?.id ?? 'n'}`}>Comentario para Hacienda (opcional)</label>
+          <textarea id={`nota-${inicial?.id ?? 'n'}`} className="nota-campo" rows={2} maxLength={NOTA_MAXIMA} value={d.nota} onChange={set('nota')}
+                    placeholder="Ej.: pagar antes del viernes, el proveedor entrega el sábado" />
+          <p className="ayuda nota-cuenta">{d.nota.length}/{NOTA_MAXIMA}</p>
+        </>
+      )}
 
       {error && <p className="error" role="alert">{error}</p>}
       <div className="botones">
@@ -229,6 +239,7 @@ export function Item({ item, hacienda, puedoVerComprobantes, acciones, propia = 
       <div className="item-meta">
         {item.quien} · <span className={`estado ${item.estado}`}>{ESTADOS[item.estado]}</span>{detalle ? ` · ${detalle}` : ''}
       </div>
+      {conCuenta && item.nota && <p className="item-nota">“{item.nota}”</p>}
       {item.comentario && item.estado === 'devuelto' && <p className="item-comentario">{item.comentario}</p>}
       <div className="item-links">
         <Adjunto archivo={item.cotizacion} texto="Ver cotización" />

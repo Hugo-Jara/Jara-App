@@ -52,7 +52,7 @@ export const desdeFila = (f) => ({
   // Solo en Compras de la app: de qué lista es y si la pedí yo.
   pedidoId: f.pedido_id, carpeta: f.carpeta, esMia: !!f.es_mia, topico: f.topico,
   // Datos para transferir (0075): `cuenta` solo llega a quien pidió y a Hacienda.
-  cuenta: f.cuenta ?? null, conCuenta: !!f.con_cuenta,
+  cuenta: f.cuenta ?? null, conCuenta: !!f.con_cuenta, nota: f.nota ?? '',
 });
 
 // Lo mismo que comprueba la base: PDF o foto, de menos de 10 MB.

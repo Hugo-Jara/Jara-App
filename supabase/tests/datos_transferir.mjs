@@ -215,5 +215,30 @@ const bolsas = (await db.query(`select id from pedido_items where que = 'Bolsas'
 it = await itemDe('hacienda', bolsas);
 ok('Hacienda ve los datos de lo enviado con el link', it?.cuenta?.titular === 'Bolsas Inventadas Ltda.', JSON.stringify(it));
 
+console.log('\nComentario de quien pide');
+r = await como('socio', `select compra_agregar('veinte_anos', 'Malla', 15000, $1, 'cot.pdf', null, null, null, null, $2) as id`,
+               [`${carpetaV}/cot.pdf`, '  Pagar antes del viernes,\n por favor  ']);
+const malla = r.rows[0]?.id;
+it = await itemDe('socio', malla);
+ok('Un socio deja un comentario al pedir, ordenado', !r.error && it?.nota === 'Pagar antes del viernes, por favor', r.error ?? JSON.stringify(it));
+ok('…y Hacienda lo ve', (await itemDe('hacienda', malla))?.nota === 'Pagar antes del viernes, por favor');
+ok('…y quien ve todas también', (await itemDe('vecompras', malla))?.nota === 'Pagar antes del viernes, por favor');
+r = await como('socio', `select compra_agregar('veinte_anos', 'Malla', 15000, $1, 'cot.pdf', null, null, null, null, $2) as id`,
+               [`${carpetaV}/cot.pdf`, 'x'.repeat(201)]);
+ok('Más de 200 caracteres se rechaza', /hasta 200 caracteres/.test(r.error ?? ''), r.error);
+await como('hacienda', `select compra_revisar($1, 'devolver', 'Falta algo')`, [malla]);
+r = await como('socio', `select compra_corregir($1, 'Malla', 15000, $2, 'cot.pdf')`, [malla, `${carpetaV}/cot.pdf`]);
+ok('Corregir sin el comentario lo deja como estaba', !r.error && (await itemDe('socio', malla))?.nota === 'Pagar antes del viernes, por favor', r.error);
+await como('hacienda', `select compra_revisar($1, 'devolver', 'Falta algo')`, [malla]);
+r = await como('socio', `select compra_corregir($1, 'Malla', 15000, $2, 'cot.pdf', null, null, null, 'Ya no hay apuro')`, [malla, `${carpetaV}/cot.pdf`]);
+ok('Al corregir se cambia', !r.error && (await itemDe('socio', malla))?.nota === 'Ya no hay apuro', r.error);
+await como('hacienda', `select compra_revisar($1, 'devolver', 'Falta algo')`, [malla]);
+r = await como('socio', `select compra_corregir($1, 'Malla', 15000, $2, 'cot.pdf', null, null, null, '')`, [malla, `${carpetaV}/cot.pdf`]);
+ok('…y vacío lo borra', !r.error && (await itemDe('socio', malla))?.nota === null, r.error);
+r = await anon(`select topico_enviar($1, 'Visita Inventada', 'Globos', 9000, $2, 'cot.pdf', null, null, null, null, 'Comentario del link')`,
+               [token, `${carpetaV}/cot.pdf`]);
+x = await db.query(`select nota from pedido_items where que = 'Globos'`);
+ok('Con el link público también se deja', !r.error && x.rows[0]?.nota === 'Comentario del link', r.error);
+
 console.log(`\n${pass} pruebas pasaron, ${fail} fallaron.`);
 process.exit(fail ? 1 : 0);

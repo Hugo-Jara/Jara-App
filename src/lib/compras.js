@@ -54,9 +54,9 @@ function useComprasReal() {
   return {
     ...estado,
     recargar: cargar,
-    agregar: y(async (t, d) => llamar('compra_agregar', { p_topico: t.slug, ...(await datos(t.carpeta, d)), p_cuenta: d.cuenta ?? null })),
+    agregar: y(async (t, d) => llamar('compra_agregar', { p_topico: t.slug, ...(await datos(t.carpeta, d)), p_cuenta: d.cuenta ?? null, p_nota: d.nota || null })),
     corregir: y(async (item, d) => {
-      await llamar('compra_corregir', { p_item: item.id, ...(await datos(item.carpeta, d, item)) });
+      await llamar('compra_corregir', { p_item: item.id, ...(await datos(item.carpeta, d, item)), p_nota: d.nota ?? null });
       if ('cuenta' in d && !mismaCuenta(d.cuenta, item.cuenta)) await llamar('compra_cuenta_guardar', { p_item: item.id, p_cuenta: d.cuenta });
     }),
     guardarCuenta: y((id, cuenta) => llamar('compra_cuenta_guardar', { p_item: id, p_cuenta: cuenta })),
@@ -91,7 +91,7 @@ let demo = {
     { slug: 'fondo', nombre: 'Fondo', activo: false, carpeta: null, token: 'demo-fondo' },
   ],
   items: [
-    compraDemo(1, 'veinte_anos', 'Pancho', 'Carne para el asado (25 kg)', 187500, 'aprobado', false, { cuenta: cuentaDemo, conCuenta: true }),
+    compraDemo(1, 'veinte_anos', 'Pancho', 'Carne para el asado (25 kg)', 187500, 'aprobado', false, { cuenta: cuentaDemo, conCuenta: true, nota: 'Pagar antes del jueves: la carnicería entrega el viernes temprano.' }),
     compraDemo(2, 'veinte_anos', 'Jugador de ejemplo', 'Conos y petos', 45000, 'pendiente', true),
     compraDemo(3, 'veinte_anos', 'Lalo', 'Arriendo de parlantes', 90000, 'devuelto', false, { comentario: 'Falta una segunda cotización.' }),
   ],
@@ -104,6 +104,7 @@ function useComprasDemo() {
   const desde = (x, anterior) => ({
     que: x.que, monto: x.monto, referencia: x.referencia,
     ...('cuenta' in x ? { cuenta: x.cuenta, conCuenta: !!x.cuenta } : {}),
+    ...('nota' in x ? { nota: x.nota } : {}),
     cotizacion: local(x.cotizacionArchivo) || anterior?.cotizacion,
     referenciaArchivo: local(x.referenciaArchivo) || anterior?.referenciaArchivo || null,
   });

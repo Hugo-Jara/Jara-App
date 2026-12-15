@@ -28,7 +28,7 @@ function useTopicoReal(token) {
         p_cotizacion_ruta: cot?.ruta ?? null, p_cotizacion_nombre: cot?.nombre ?? null,
         p_referencia: d.referencia || null,
         p_referencia_ruta: ref?.ruta ?? null, p_referencia_nombre: ref?.nombre ?? null,
-        p_cuenta: d.cuenta ?? null,
+        p_cuenta: d.cuenta ?? null, p_nota: d.nota || null,
       });
     },
   };

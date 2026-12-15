@@ -10,10 +10,11 @@ Registro de lo hecho, fase por fase. Lo más nuevo va arriba. Sin nombres, corre
 - Hacienda ve esos datos en la compra con un botón **Copiar** por dato y **Copiar todo**. El RUT se copia sin puntos y con guion; el número, solo dígitos.
 - Vale para todos los tópicos de Compras (20 años y Fondo Las Condes, que pide por su tópico).
 - Quien pidió la compra agrega o cambia los datos después mientras no le entreguen la plata (por revisar, devuelta o aprobada); Hacienda, siempre. Cada cambio queda en el historial de la compra, sin los datos.
+- Pedido de Entrenamiento: al final del formulario, **Comentario para Hacienda** (opcional, hasta 200 caracteres), como el comentario de una transferencia. Lo ve todo el que ve la compra y se cambia al corregir una compra devuelta (columna `pedido_items.nota`).
 - Son datos sensibles: tabla aparte cerrada (`compra_cuentas`). Los ven solo quien pidió y Hacienda o administradores; no las cuentas de prueba, ni `ve_compras`, ni tesoreros de plantel, ni el link público. Los links viejos por lista no los muestran.
-- Migración `0075_datos_para_transferir.sql`: `compra_cuentas`, `compra_cuenta_guardar` y nuevas versiones de `compra_agregar` y `topico_enviar` (con `p_cuenta` opcional: la app vieja sigue funcionando) y `compras_ver` (`con_cuenta` y `cuenta`).
+- Migración `0075_datos_para_transferir.sql`: `compra_cuentas`, `pedido_items.nota`, `compra_cuenta_guardar` y nuevas versiones de `compra_agregar` y `topico_enviar` (con `p_cuenta` y `p_nota` opcionales: la app vieja sigue funcionando), `compra_corregir` (`p_nota`) y `compras_ver` (`con_cuenta`, `cuenta` y `nota`).
 
-**Comprobado:** `npm run test:db` completo (incluye `supabase/tests/datos_transferir.mjs`, 43 pruebas), `npm run test:pedidos` y `npm run build`. En iPhone 13 y Pixel 7 emulados (modo demostración, `tests/compras-cuenta-e2e.mjs`): copiar cada dato y todo, pedir con cuenta (rechaza RUT malo), agregar datos después, link público, sin desborde ni errores.
+**Comprobado:** `npm run test:db` completo (incluye `supabase/tests/datos_transferir.mjs`, 51 pruebas), `npm run test:pedidos` y `npm run build`. En iPhone 13 y Pixel 7 emulados (modo demostración, `tests/compras-cuenta-e2e.mjs`): copiar cada dato y todo, pedir con cuenta y comentario (rechaza RUT malo, tope de 200), agregar datos después, link público, sin desborde ni errores.
 
 ## 2026-12-12 · Videos en los partidos, y suben jugadores de cualquier plantel
 
