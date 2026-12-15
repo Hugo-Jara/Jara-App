@@ -146,6 +146,8 @@ $$;
 
 -- Igual que en 0020, con los datos para transferir (opcionales).
 drop function if exists public.compra_agregar(text, text, integer, text, text, text, text, text);
+-- (y la versión del primer borrador de esta migración, por si ya se corrió)
+drop function if exists public.compra_agregar(text, text, integer, text, text, text, text, text, jsonb);
 create or replace function public.compra_agregar(
   p_topico text, p_que text, p_monto integer,
   p_cotizacion_ruta text, p_cotizacion_nombre text,
@@ -179,6 +181,7 @@ $$;
 -- Igual que en 0020, con los datos para transferir (opcionales). Quien usa el
 -- link no los vuelve a ver.
 drop function if exists public.topico_enviar(text, text, text, integer, text, text, text, text, text);
+drop function if exists public.topico_enviar(text, text, text, integer, text, text, text, text, text, jsonb);
 create or replace function public.topico_enviar(
   p_token text, p_quien text, p_que text, p_monto integer,
   p_cotizacion_ruta text, p_cotizacion_nombre text,
